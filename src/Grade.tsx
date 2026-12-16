@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import {useLabNumber} from './labState'
 export function gradeValue(rise:number,run:number){
   if(run<=0||!Number.isFinite(run)||!Number.isFinite(rise))throw Error('Use a positive run and finite lengths')
   return 100*rise/run
 }
 export function Grade(){
-  const [rise,up]=useState(20)
-  const [run,across]=useState(200)
+  const [rise,up]=useLabNumber('rise',20)
+  const [run,across]=useLabNumber('run',200)
   const x=15+run*.7, y=90-rise*.7, value=gradeValue(rise,run)
   return <figure style={{margin:'1.4rem 0',background:'var(--mint)',padding:'1.2rem',borderRadius:'14px'}}>
     <figcaption><b>Compare climbs on the same scale</b></figcaption>

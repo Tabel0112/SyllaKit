@@ -1,6 +1,6 @@
 # Prototype and implement
 
-Use a representative difficult passage. Try learning from scratch, looking up a term mid-step, comparing formula and graph, redoing a mistake and returning after interruption. Record separate novice and visual design observations. Compare alternatives when uncertain. Favor a calm measure, clear hierarchy, contrast, readable math, accessible keyboard controls, reduced motion and preserved context. Give diagrams a text equivalent. Keep important definitions visible without clicking.
+Use a representative difficult passage. Follow a new learner across lessons, then try a stuck learner’s alternative explanation, a mid-problem lookup and return, an independent retry and a last-hour weak-topic review. Select realistic tasks without building a separate mode for each. Record separate novice and visual design observations. Compare alternatives when uncertain. Favor a calm measure, clear hierarchy, contrast, readable math, accessible keyboard controls, reduced motion and preserved context. Keep figures near their explanations. Use consistent visual cues with text or shape alternatives. Give diagrams a text equivalent. Keep important definitions visible without clicking.
 
 Build a small end-to-end lesson with practice and evidence before scaling. Adapt components only when they teach something tangible. Test a local edit and check adjacent content and saved work. Use stable course, lesson and question IDs. Change a question ID if its meaning changes. Do not execute source material as code.
 

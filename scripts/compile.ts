@@ -12,11 +12,11 @@ const count=z.int().positive()
 const link=z.strictObject({label,parts:z.array(label).min(1).optional(),url:z.url({protocol:/^https?$/}).optional()})
 const mapping=z.strictObject({source:id,part:label,skill:label,lesson:id,practice:id})
 const manifest=z.strictObject({
-  schema:z.literal(1),id,revision:count,title:label,subtitle:label,examMinutes:count,
+  schema:z.literal(1),id,revision:count,title:label,code:label.optional(),subtitle:label,examMinutes:count,
   glossary:z.record(id,label),sources:z.record(id,link),coverage:z.array(mapping).min(1),
   lessons:z.array(id).min(1)
 })
-const lesson=z.strictObject({title:label,group:label.optional(),goal:label,minutes:count,recap:label})
+const lesson=z.strictObject({title:label,group:label.optional(),chapter:label.optional(),goal:label,minutes:count,recap:label})
 const item=z.strictObject({
   id,title:label,kind:z.enum(['guided','independent','exam']),
   feedback:label.optional(),answer:z.number().optional(),options:z.array(label).min(2).optional(),
@@ -27,6 +27,7 @@ export const escapeHTML=(x:string)=>x.replaceAll('&','&amp;').replaceAll('<','&l
 function requireThat(ok:unknown,message:string):asserts ok {
   if(!ok) throw new Error(message)
 }
+const cues = {example:'Example', caution:'Watch for', error:'Common mistake', key:'Key idea'}
 function html(text:string,terms:Record<string,string>) {
   const math=(str:string,displayMode=false)=>katex.renderToString(str,{displayMode,trust:false,throwOnError:true,maxExpand:500,maxSize:12})
   function inline(s:string):string {
@@ -55,8 +56,27 @@ function html(text:string,terms:Record<string,string>) {
       requireThat(part.endsWith('\n~~~'),'Incomplete code fence')
       return '<pre><code>'+escapeHTML(part.slice(3,-4).trimEnd().replace(/^\n/,''))+'</code></pre>'
     }
+    if(part.startsWith('|')) {
+      const rows=part.split('\n').map(line=>{
+        requireThat(line.endsWith('|')&&line.startsWith('|'),'Missing table boundary')
+        return line.slice(1,-1).split('|').map(cell=>cell.trim())
+      })
+      const [head,rule,...body]=rows
+      requireThat(body.length>0 && head.every(Boolean) && rule.every(cell=>/^-{3,}$/.test(cell)) &&
+        rows.every(row=>row.length===head.length),'Invalid table header, separator or row width')
+      const cells=(row:string[],tag:'td'|'th')=>'<tr>'+row.map(cell=>
+        '<'+tag+(tag==='th'?' scope="col"':'')+'>'+inline(cell)+'</'+tag+'>').join('')+'</tr>'
+      return '<div class="comparison" tabindex="0"><table><thead>'+cells(head,'th')+
+        '</thead><tbody>'+body.map(row=>cells(row,'td')).join('')+'</tbody></table></div>'
+    }
     if(part.startsWith('### '))return '<h3>'+inline(part.slice(4))+'</h3>'
     if(part.startsWith('## '))return '<h2>'+inline(part.slice(3))+'</h2>'
+    if(part.startsWith('> [!')) {
+      const cue = /^> \[!([a-z]+)\]\s+([\s\S]+)$/.exec(part)
+      requireThat(cue && Object.hasOwn(cues,cue[1]) && cue[2].trim(),'Invalid teaching cue')
+      const kind = cue[1] as keyof typeof cues
+      return '<blockquote class="cue '+kind+'"><b>'+cues[kind]+'</b>'+inline(cue[2])+'</blockquote>'
+    }
     if(part.startsWith('> '))return '<blockquote>'+inline(part.slice(2))+'</blockquote>'
     if(part.startsWith('- '))return '<ul>'+part.slice(2).split('\n- ').map(t=>'<li>'+inline(t)+'</li>').join('')+'</ul>'
     requireThat(!/^::/m.test(part),'Unexpected directive '+part)

@@ -17,3 +17,15 @@ Use the cheapest representation that makes the learner's decision observable. Bu
 ## Extension boundary
 
 Add a trusted React view in src and register its stable name in src/widgets.tsx. The compiler checks lab references and the reader passes only an approved name. Keep computation pure, bound the inputs and test endpoints, monotonicity and known values. Include a keyboard path and textual result. Do not take script, raw markup or executable values from authors. Keep themes in src/style.css and follow reduced-motion settings. Keep course-specific data out of shared views. For a breaking file format, introduce a new schema and explicit reader migration. For session format changes migrate a copy and retain the old backup.
+
+## Check the rendered explanation
+
+For each distinct diagram and interaction in the delivered file, compare the visible relationships, labels and units with the intended example. Operate the controls at meaningful transitions and endpoints, then leave the lesson and return. Verify that the graphic, current state and explanation agree. Check narrow and enlarged views. A bounding box can catch overflow but cannot detect an invisible edge or a slider disconnected from its output. Recheck imported content after conversion, including glossary links and formula styling. Remove inactive controls from static illustrations.
+
+## Reader regression example
+
+Run `python3 tests/atlas.py` to generate `dist/atlas.html` from original field geometry exercises. Run `python3 tests/atlas_browser.py` to check the rendered build. The first chapter joins a static plan, comparison table, short proof, code and scale experiment. The next uses a changing profile. Repeated station drills stress navigation. Adjust the station count or add a real teaching case when it exposes a new failure. Keep course documents and personal data out of this fixture.
+
+Before replacing an existing reader, try the delivered file without relying on a screenshot list. Compare learning a concept, recovering a draft after a lookup and locating a weak topic under time pressure. Assess visual hierarchy separately. Verify that a diagram communicates the right relationships as its controls move. A working slider alone proves very little.
+
+Use `useLabNumber('field', initialValue)` for a numeric control or selected step that should survive an in-session detour. Give each field in a component a distinct name. The reader scopes these values to a lesson and block. A reload starts a fresh experiment. Draft answers and notes use the separate progress store.

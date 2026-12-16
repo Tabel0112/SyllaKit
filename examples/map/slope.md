@@ -14,7 +14,9 @@ Start at an elevation of 90 m and finish at 110 m. The vertical [[rise]] is $110
 
 $$\text{grade}=100\,\frac{\text{rise}}{\text{run}}\%=100\frac{20}{200}\%=10\%$$
 
-A grade of 10% means 10 metres up per 100 metres across. It does not mean 10 degrees. The run must be positive, and both distances must use the same units.
+A grade of 10% means 10 metres up per 100 metres across.
+
+> [!caution] A grade of 10% does not mean 10 degrees. The run must be positive, and both distances must use the same units.
 
 > Predict the effect of doubling the horizontal run with the rise fixed. Change the slider to 400 m, then try a flat trail.
 
@@ -28,7 +30,7 @@ Halfway across, the solid trail reaches only **95 m**. It starts at 90 m and end
 
 ::lab trail
 
-The first 100 m gain 5 m, the last 100 m gain 15 m. The final stretch has a **15%** grade even though the whole climb averages **10%**.
+> [!key] The first 100 m gain 5 m, the last 100 m gain 15 m. The final stretch has a **15%** grade even though the whole climb averages **10%**.
 
 ::question
 id: climb

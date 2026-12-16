@@ -15,7 +15,10 @@ with TemporaryDirectory() as d,sync_playwright() as api:
         page.on('pageerror',lambda err:failures.append(str(err)))
         page.on('request',lambda r:failures.append(r.url[:60]) if r.url.startswith('http') else None)
         page.goto(path.as_uri())
-        def button(name):page.get_by_role('button',name=name,exact=True).first.click()
+        def button(name):
+            if width<=900 and name in ('Contents','Timed check','Review'):
+                page.get_by_role('button',name='Toggle chapter list').click()
+            page.get_by_role('button',name=name,exact=True).first.click()
         def fits():
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert page.evaluate('Array.from(document.querySelectorAll("dialog")).every(d=>d.scrollWidth<=d.clientWidth+1)')

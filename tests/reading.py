@@ -16,9 +16,33 @@ def journey(page, uri, width):
     def button(name):
         return page.get_by_role('button', name=name, exact=True).first
 
+    def shortcut(name):
+        if width <= 900:
+            button('Toggle chapter list').press('Enter')
+        page.locator('.shortcuts').get_by_role('button', name=name, exact=True).click()
+
     def fits():
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert page.locator('nav').evaluate('nav=>nav.scrollWidth <= nav.clientWidth')
 
+    expect(page.locator('h1')).to_contain_text('steeper')
+    button('Toggle chapter list').press('Enter')
+    if width <= 900:
+        expect(page.locator('.drawer .shelf [aria-current]')).to_be_focused()
+        page.keyboard.press('Escape')
+        expect(button('Toggle chapter list')).to_be_focused()
+    else:
+        expect(page.locator('aside')).to_have_count(0)
+        button('Toggle chapter list').press('Enter')
+        expect(page.locator('.shelf [aria-current]')).to_contain_text('steeper')
+    button('Quick review').press('Enter')
+    expect(page.locator('dialog .recap')).to_have_count(1)
+    page.keyboard.press('Escape')
+    button('Find').press('Enter')
+    page.locator('dialog .outline summary').first.click()
+    page.locator('dialog .outline button').first.click()
+    expect(page.get_by_role('heading',name='Read the legend')).to_be_focused()
+    button('Back to reading').click()
     expect(page.locator('h1')).to_contain_text('steeper')
     fits()
     term = page.locator('[data-term=run]').first
@@ -57,14 +81,14 @@ def journey(page, uri, width):
     expect(task.locator('.flag')).to_have_attribute('aria-pressed', 'true')
     page.wait_for_timeout(150)
     assert abs(page.evaluate('scrollY') - y) <= 2
-    button('Contents').click()
+    shortcut('Contents')
     page.locator('dialog [data-lesson=scale]').click()
-    button('Review').click()
+    shortcut('Revisit')
     page.locator('dialog button.chapter').filter(has_text='Between two huts').click()
     expect(task.locator('textarea')).to_have_value('16 m over 200 m')
     expect(task).to_be_in_viewport()
     fits()
-    button('Contents').click()
+    shortcut('Contents')
     page.fill('[type=search]', 'paper length')
     expect(page.locator('dialog mark').first).to_be_visible()
     page.keyboard.press('Escape')

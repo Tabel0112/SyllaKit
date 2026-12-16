@@ -10,7 +10,7 @@ A path from a dock to a cabin measures **3 cm** on a map marked **1:2000**. Is t
 
 The [[ratio]] **1:N** compares lengths in the same units. Here the [[denominator|second number]] $N=2000$ means that one centimetre on paper covers 2,000 centimetres on the ground.
 
-Three centimetres cover three such lengths. Multiply to get $3\times 2000=6000$ cm. Each group of 100 centimetres makes a metre, so divide by 100.
+> [!example] Three centimetres cover three such lengths. Multiply to get $3\times 2000=6000$ cm. Each group of 100 centimetres makes a metre, so divide by 100.
 
 Here $d_{\rm cm}$ is the paper length in centimetres and $d_{\rm m}$ is the ground distance in metres.
 
@@ -30,7 +30,9 @@ Convert the walk back to 6,000 cm, then divide by the ground length per paper ce
 
 $$d_{\rm cm}=\frac{100\,d_{\rm m}}{N}=\frac{6000}{4000}=1.5$$
 
-The map line is now **1.5 cm**. Dividing 60 by 4000 directly would mix metres with centimetres.
+The map line is now **1.5 cm**.
+
+> [!error] Dividing 60 by 4000 directly would mix metres with centimetres.
 
 ::question
 id: outward

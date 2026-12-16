@@ -1,9 +1,10 @@
-import {memo, useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {memo, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import type {Attempt, Session} from './session'
 import {load, save} from './session'
-import type {Course, Question} from './model'
+import {chaptersOf, type Course, type Question} from './model'
+import {LabContext} from './labState'
 import {Widget} from './widgets'
-import {Bookshelf, Contents, Panel, type Destination} from './Navigation'
+import {Bookshelf, ChapterTabs, Contents, exercises, Panel, type Destination, type StudyPanel} from './Navigation'
 
 // Only compiled blocks and question fragments cross this boundary. Memoization
 // keeps an open definition and the learner's text selection intact while typing.
@@ -184,19 +185,11 @@ function Clock({deadline,finish}:{deadline:number,finish:()=>void}) {
   return <span id="clock" role="timer">{Math.floor(left/60)}:{String(left%60).padStart(2,'0')} left</span>
 }
 
-type Bookmark = Destination & {top:number,term:number,open:boolean[]}
-// The one-step return bar goes away after Back or a fresh load. Save a
-// position relative to the lesson so the same line stays under the reader's eye.
-function readingTop(y:number) {
-  const row = document.querySelector<HTMLElement>('nav .return-row')
-  if (!row) return Math.max(0,y)
-  const gap = parseFloat(getComputedStyle(row.parentElement!).rowGap) || 0
-  return Math.max(0,y-row.offsetHeight-gap)
-}
+type Bookmark = Destination & {top:number,term:number,open:boolean[],editor?:string}
 function remember(lesson:string):Bookmark {
   const terms = Array.from(document.querySelectorAll('main [data-term]'))
   return {
-    lesson, top:readingTop(window.scrollY),
+    lesson, top:Math.max(0,window.scrollY),
     term:terms.findIndex(el=>el.getAttribute('aria-expanded')==='true'),
     open:Array.from(document.querySelectorAll<HTMLDetailsElement>('main details'),el=>el.open)
   }
@@ -224,8 +217,33 @@ export default function Reader({course}:{course:Course}) {
   const lesson = course.lessons.find(l=>l.id===state.lesson) ?? course.lessons[0]
   const index = course.lessons.indexOf(lesson)
   const done = state.done.includes(lesson.id)
-  const [panel,setPanel] = useState<'Contents'|'Review'>()
-  const [back,setBack] = useState<Bookmark>()
+  const chapters = useMemo(()=>chaptersOf(course.lessons),[course])
+  const chapter = chapters.find(c=>c.lessons.includes(lesson))!
+  const chapterNumber = chapters.indexOf(chapter)+1
+  const position = lesson.chapter ? 'Chapter '+chapterNumber+' · '+chapter.title
+    : (chapters.length===course.lessons.length ? 'Lesson ' : 'Chapter ')+chapterNumber+' of '+chapters.length
+  const [panel,setPanel] = useState<StudyPanel>()
+  const [screen] = useState(()=>window.matchMedia('(max-width: 900px)'))
+  const [mobile,setMobile] = useState(screen.matches)
+  const [collapsed,setCollapsed] = useState(false)
+  const [drawer,setDrawer] = useState(false)
+  const showShelf = mobile ? drawer : !collapsed
+  useEffect(()=>{
+    function change() {
+      setMobile(screen.matches)
+      setDrawer(false)
+    }
+    screen.addEventListener('change',change)
+    return ()=>screen.removeEventListener('change',change)
+  },[screen])
+  const [labValues] = useState(()=>new Map<string,number>())
+  const editor = useRef<HTMLTextAreaElement|null>(null)
+  function open(panel:StudyPanel) {
+    setDrawer(false)
+    setPanel(panel)
+  }
+  const [trail,setTrail] = useState<Bookmark[]>([])
+  const back = trail.at(-1)
   const [destination,setDestination] = useState<Destination|Bookmark>()
   const questions = course.lessons.flatMap(l=>l.questions.filter(q=>q.kind==='exam'))
   const top = useRef(state.top)
@@ -234,7 +252,7 @@ export default function Reader({course}:{course:Course}) {
   // Scrolling should never re-render the exercise or reset a widget.
   useEffect(()=>{
     const persist = () => {
-      if (initial.persistent && !save(course,{...state,top:readingTop(top.current)})) setPersistent(false)
+      if (initial.persistent && !save(course,{...state,top:top.current})) setPersistent(false)
     }
     persist()
     let timer = 0
@@ -256,11 +274,12 @@ export default function Reader({course}:{course:Course}) {
     history.scrollRestoration = 'manual'
     function follow() {
       if (active) return
+      setDrawer(false)
+      setPanel(undefined)
       setTesting(location.hash==='#exam')
       const linked = linkedLesson(course)
       if (linked) {
-        setPanel(undefined)
-        setBack(undefined)
+        setTrail([])
         setState(previous=>({...previous,lesson:linked.id}))
         setDestination({lesson:linked.id})
       }
@@ -278,7 +297,9 @@ export default function Reader({course}:{course:Course}) {
         window.scrollTo(0,place.top)
         const button = document.querySelectorAll<HTMLButtonElement>('main [data-term]')[place.term]
         if (button && button.getAttribute('aria-expanded')!=='true') button.click()
-        ;(button ?? document.querySelector('main'))?.focus({preventScroll:true})
+        const field = place.editor && document.getElementById(place.editor)?.querySelector('textarea')
+        const resume = field instanceof HTMLTextAreaElement && field.getClientRects().length ? field : null
+        ;(button ?? resume ?? document.querySelector('main'))?.focus({preventScroll:true})
       } else {
         const section = document.getElementById(place.id ?? 'lesson')!
         if (section instanceof HTMLDetailsElement) section.open = true
@@ -311,17 +332,30 @@ export default function Reader({course}:{course:Course}) {
   },[testing,lesson.id,exam.finished,destination])
 
   function visit(target:Destination|Bookmark,loaded?:Session) {
+    setDrawer(false)
     setPanel(undefined)
-    setBack('top' in target ? undefined : remember(lesson.id))
+    // Two lookups in a row should still lead back to the original draft.
+    if (loaded) setTrail([])
+    else if ('top' in target) setTrail(trail.slice(0,-1))
+    else {
+      const mark = remember(lesson.id)
+      const rect = editor.current?.getBoundingClientRect()
+      if (rect && rect.bottom>60 && rect.top<innerHeight)
+        mark.editor = editor.current?.closest('article,#notes')?.id
+      setTrail([...trail.slice(-39),mark])
+    }
+    editor.current = null
     history.replaceState(null,'','#lesson/'+target.lesson)
     setState({...(loaded ?? state),lesson:target.lesson})
     setDestination(target)
   }
   function replace(loaded:Session) {
+    labValues.clear()
     visit({lesson:loaded.lesson,top:loaded.top,term:-1,open:[]},loaded)
   }
 
   function enter() {
+    setDrawer(false)
     top.current = Math.max(0,window.scrollY)
     location.hash = 'exam'
     setTesting(true)
@@ -348,7 +382,7 @@ export default function Reader({course}:{course:Course}) {
   const saved = state.revisit ?? []
   function flag(key:string) {
     const marked = saved.includes(key)
-    return <button className="flag" aria-pressed={marked} title="Find marked items in Review"
+    return <button className="flag" aria-pressed={marked} title="Find marked items in Revisit"
       onClick={()=>setState({...state,revisit:marked?saved.filter(k=>k!==key):[...saved,key]})}>
       <span aria-hidden="true">{marked?'★':'☆'}</span> Revisit
     </button>
@@ -374,10 +408,13 @@ export default function Reader({course}:{course:Course}) {
   }).map(q=>({q,chapter:l.id})))
   const size = state.textSize ?? 1
   const anchor = useRef<{node:Element,y:number} | null>(null)
-  function resizeText() {
+  function anchorPosition() {
     const parts = document.querySelectorAll('main .prose > *, main figure, main textarea')
     const node = Array.from(parts).find(el=>el.getBoundingClientRect().bottom>innerHeight*.35)
     if (node && window.scrollY>0) anchor.current = {node,y:node.getBoundingClientRect().top}
+  }
+  function resizeText() {
+    anchorPosition()
     setState({...state,textSize:(size+1)%3})
   }
   useLayoutEffect(()=>{
@@ -385,7 +422,12 @@ export default function Reader({course}:{course:Course}) {
     if (!mark) return
     anchor.current = null
     window.scrollBy(0,mark.node.getBoundingClientRect().top-mark.y)
-  },[size])
+  },[size,collapsed])
+  function toggleShelf() {
+    if (mobile) return setDrawer(!drawer)
+    anchorPosition()
+    setCollapsed(!collapsed)
+  }
   return <div className={'reader size-'+size}>
     {testing && <header>
       <div className="masthead">
@@ -411,37 +453,44 @@ export default function Reader({course}:{course:Course}) {
       </div>}
       {(active || exam.finished) && questions.map(task)}
       {active && <button id="finish" onClick={finish}>Finish check</button>}
-    </main> : <div className="spread">
-      <Bookshelf course={course} state={state} visit={visit}/>
+    </main> : <div className={showShelf && !mobile ? 'spread' : 'spread full'}>
+      {showShelf && <Bookshelf key={mobile?'drawer':'sidebar'} course={course} chapters={chapters} state={state}
+        visit={visit} open={open} enter={questions.length ? enter : undefined}
+        close={mobile ? ()=>setDrawer(false) : undefined}/>}
       <div className="page">
       <nav aria-label="Lesson shortcuts">
-        <button aria-haspopup="dialog" onClick={()=>setPanel('Contents')}>Contents</button>
-        <button className="find" aria-label="Find" title="Find in lessons" aria-haspopup="dialog" onClick={()=>setPanel('Contents')}>
+        <button className="menu" aria-label="Toggle chapter list" aria-expanded={showShelf}
+          aria-controls={showShelf?'chapters':undefined} aria-haspopup={mobile?'dialog':undefined} onClick={toggleShelf}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.8">
+            <path d="M2 4h16M2 10h16M2 16h16"/>
+          </svg>
+        </button>
+        {back && <button className="back" aria-label="Back to reading" title="Back to reading" onClick={()=>visit(back)}>
+          <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true"><path d="M8 4L3 9l5 5M3 9h13"/></svg>
+          <span>Back</span>
+        </button>}
+        <span className="crumb" title={lesson.title}>{lesson.title}</span>
+        <button className="find" aria-label="Find" title="Find in lessons" aria-haspopup="dialog" onClick={()=>open('Contents')}>
           <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg>
           <span className="wide">Find</span>
         </button>
-        <a className="wide" href="#lesson">Learn</a>
-        {practice.length>0 && <a href="#practice">Practice</a>}
-        <button aria-haspopup="dialog" onClick={()=>setPanel('Review')}>Review</button>
-        <button className="wide" onClick={()=>visit({lesson:lesson.id,id:'notes'})}>Notes</button>
-        {questions.length>0 && <button className="timed" onClick={enter}>Timed check</button>}
         <button className="type" aria-label="Text size" title="Change text size" onClick={resizeText}>
           Aa<span className="sr" role="status">{['Compact','Standard','Large'][size]}</span>
         </button>
-        {back && <div className="return-row">
-          <span>{lesson.title}</span>
-          <button className="back" onClick={()=>visit(back)}>Back to reading</button>
-        </div>}
       </nav>
-      <main key={lesson.id} tabIndex={-1}>
+      <main key={lesson.id} tabIndex={-1} onFocusCapture={e=>{
+        editor.current = e.target instanceof HTMLTextAreaElement ? e.target : null
+      }}>
         <section id="lesson">
-          <div className="mobile-title">{course.title}</div>
+          <ChapterTabs chapter={chapter} lesson={lesson} visit={visit} open={open}/>
           {flag('lesson:'+lesson.id)}
-          <div className="eyebrow">Lesson {index+1} of {course.lessons.length} · {lesson.minutes} min</div>
+          <div className="eyebrow">{position} · {lesson.minutes} min</div>
           <h1>{lesson.title}</h1>
           <p className="goal">{lesson.goal}</p>
           {lesson.blocks.map((block,i)=>'html' in block ?
-            <div key={i} id={'block-'+i}><Prose html={block.html}/></div> : <Widget key={i} name={block.widget}/>)}
+            <div key={i} id={'block-'+i}><Prose html={block.html}/></div> : <LabContext.Provider key={i} value={{values:labValues,block:lesson.id+':'+i}}>
+              <Widget name={block.widget}/>
+            </LabContext.Provider>)}
         </section>
         {practice.length>0 && <section id="practice"><h2>Practice</h2>{practice.map(task)}</section>}
         {lesson.recap && <section id="review"><h2>Quick review</h2><Prose html={lesson.recap}/></section>}
@@ -461,14 +510,20 @@ export default function Reader({course}:{course:Course}) {
       </main>
       </div>
       {panel && <Panel title={panel} close={()=>setPanel(undefined)}>
-        {panel==='Contents' ? <Contents course={course} state={{...state,top:readingTop(top.current)}} visit={visit} replace={replace}/> : <>
-          <h3>Revisit</h3>
+        {panel==='Contents' && <Contents course={course} chapters={chapters} state={{...state,top:top.current}} visit={visit} replace={replace}/>}
+        {(panel==='Guided' || panel==='Solo') && exercises(chapter,panel).map(option=>
+          <button className="chapter" key={option.id} onClick={()=>visit(option)}>
+            {option.title}<span>{option.topic}</span>
+          </button>)}
+        {panel==='Revisit' && <>
           {!saved.length && <p>Choose ☆ Revisit on a lesson or practice question to keep it here.</p>}
           {course.lessons.map(l=><div key={l.id}>
             {saved.includes('lesson:'+l.id) && <button className="chapter" onClick={()=>visit({lesson:l.id})}>★ {l.title}</button>}
             {l.questions.filter(q=>saved.includes('task:'+q.id)).map(q=>
               <button key={q.id} className="chapter" onClick={()=>visit({lesson:l.id,id:'task-'+q.id})}>★ {q.title}<span>{l.title}</span></button>)}
           </div>)}
+        </>}
+        {panel==='Review' && <>
           <h3>Missed questions</h3>
           {!missed.length && <p>No missed questions so far. Check your answers in practice or mark your timed check.</p>}
           {missed.map(({q,chapter})=>q.kind==='exam' ?
@@ -479,11 +534,12 @@ export default function Reader({course}:{course:Course}) {
             </div> :
             <button key={q.id} className="chapter" onClick={()=>visit({lesson:chapter,id:'task-'+q.id})}>Retry · {q.title}</button>)}
           <h3>Lesson recaps</h3>
-          {course.lessons.map(l=><div className="recap" key={l.id}>
+        </>}
+        {(panel==='Review' || panel==='Quick review') &&
+          (panel==='Review' ? course : chapter).lessons.filter(l=>l.recap).map(l=><div className="recap" key={l.id}>
             <button className="text-link" onClick={()=>visit({lesson:l.id})}>{l.title} →</button>
             <Prose html={l.recap}/>
           </div>)}
-        </>}
       </Panel>}
     </div>}
   </div>

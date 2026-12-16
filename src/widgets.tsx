@@ -1,8 +1,8 @@
 import {Trail} from './Trail'
 import {Grade} from "./Grade"
-import { useState } from 'react'
+import {useLabNumber} from './labState'
 function Scale(){
-  const [n,set]=useState(2000)
+  const [n,set]=useLabNumber('scale',2000)
   const m=3*n/100
   return <figure style={{margin:'1.5rem 0',padding:'1.25rem',borderRadius:16,background:'#e7f2ed',color:'#164a43'}}>
     <figcaption><b>Keep the paper line at 3 cm</b></figcaption>
@@ -14,5 +14,20 @@ function Scale(){
     <output>3 × {n} ÷ 100 = <b>{m} metres</b></output>
   </figure>
 }
-export const labs:Record<string,()=>React.JSX.Element>={scale:Scale,grade:Grade,trail:Trail}
+function Survey(){
+  return <figure style={{margin:'1.4em auto',maxWidth:'34rem'}}>
+    <svg viewBox="0 0 330 134" role="img" aria-label="Plan view. The tower is 80 metres east and 60 metres north of camp. A diagonal connects them.">
+      <path d="M95 108H215V18Z" fill="var(--mint)" stroke="currentColor" strokeDasharray="4 4"/>
+      <path d="M95 108L215 18" stroke="var(--accent)" strokeWidth="3"/>
+      <path d="M205 108v-10h10" fill="none" stroke="currentColor"/>
+      <g fill="currentColor" fontSize="14">
+        <text x="46" y="112">Camp</text><text x="224" y="22">Tower</text>
+        <text x="155" y="128" textAnchor="middle">80 m east</text><text x="224" y="72">60 m north</text>
+        <text transform="translate(150,55) rotate(-36.87)" textAnchor="middle">100 m</text>
+      </g>
+    </svg>
+    <figcaption>Looking down from above. The straight path cuts across the two legs of the walk.</figcaption>
+  </figure>
+}
+export const labs:Record<string,()=>React.JSX.Element>={survey:Survey,scale:Scale,grade:Grade,trail:Trail}
 export function Widget({name}:{name:string}){const View=labs[name];return <View/>}

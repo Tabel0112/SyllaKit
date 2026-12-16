@@ -46,6 +46,8 @@ def test(tab, url, width, blocked):
         expect(tab.get_by_text('Storage unavailable',exact=False)).to_be_visible()
     q.locator('summary').last.click()
     assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    if width <= 900:
+        tab.get_by_role('button',name='Toggle chapter list').click()
     tab.get_by_role('button',name='Timed check',exact=True).first.click()
     tab.click('#start')
     assert tab.locator('#exam summary').count()==0

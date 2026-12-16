@@ -16,6 +16,7 @@ export interface Question {
 }
 export interface Lesson {
   group?:string
+  chapter?:string
   id:string
   title:string
   minutes:number
@@ -27,6 +28,7 @@ export interface Lesson {
 export type Link = {label:string,url?:string}
 export interface Course {
   schema:1
+  code?:string
   id:string
   revision:number
   title:string
@@ -36,4 +38,23 @@ export interface Course {
   sources:Record<string,Link>
   coverage:{source:string,part:string,skill:string,lesson:string,practice:string}[]
   lessons:Lesson[]
+}
+
+export interface Chapter {
+  title:string
+  group?:string
+  lessons:Lesson[]
+}
+
+// A repeated label starts a fresh chapter after a break in the reading order.
+export function chaptersOf(lessons:Lesson[]) {
+  const chapters:Chapter[] = []
+  for (const lesson of lessons) {
+    const previous = chapters.at(-1)
+    if (lesson.chapter && previous && previous.group===lesson.group && previous.lessons[0].chapter===lesson.chapter)
+      previous.lessons.push(lesson)
+    else
+      chapters.push({title:lesson.chapter ?? lesson.title,group:lesson.group,lessons:[lesson]})
+  }
+  return chapters
 }

@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useLabNumber} from './labState'
 import {gradeValue} from './Grade'
 
 // Compare one section at a time against a steady 10% climb.
@@ -9,7 +9,7 @@ const climbs = [
 ]
 
 export function Trail(){
-  const [frame,choose]=useState(0)
+  const [frame,choose]=useLabNumber('section',0)
   const {start,end,from,to,label}=climbs[frame]
   const rise=to-from, run=end-start
   const x=(m:number)=>28+m*1.25

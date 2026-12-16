@@ -8,7 +8,20 @@ Use [the complete original example](../examples/map) as a starting template. Cop
 
 The course.yml manifest contains schema (1), id, positive revision, title, subtitle, examMinutes, glossary, sources, coverage, lessons. IDs start with a lowercase letter and contain lowercase letters, digits or hyphens. The lesson order is the reading order. Each ID selects a sibling file with that name and an .md extension. Each source has a label, optionally an HTTP(S) URL and a list of expected part names. Quote numeric-looking strings in YAML. Record **each** assessed operation in coverage with source, part, skill, lesson and practice (question ID, including mock items). Derive expected parts from the source independently. The compiler cannot know that an entire source was omitted.
 
+Set optional `code` in course.yml for the short identifier in the top left. The full title remains available. For a chapter spanning several lessons set the same `chapter` label on consecutive lesson headers within one group. The sidebar uses the chapter name. Give each lesson a useful question as its title. Leave out `chapter` for a standalone lesson. Keep a worked comparison together when both halves use the same setup. Use headings within the lesson for quick lookup. Chapter practice and quick review draw on the available exercises and recaps.
+
 Each lesson starts with a YAML header between lines of three hyphens. Supply title, goal, minutes and recap. For longer courses give related consecutive lessons the same optional `group` name for headings in the lesson list. A link ending in `#lesson/slope` opens lesson `slope` directly. Write the worked lesson in blank-line separated blocks. The intentionally small Markdown dialect supports ## and ### headings, dash lists, > callouts, double-asterisk bold, backtick code, and code blocks between lines of three tildes. Use separate blocks for separate headings. Use single dollars for inline TeX and double dollars for display blocks. No empty lines inside fenced content. Use [[id|visible term]] or [[id]] to link glossary reminders. Raw HTML is text. Put a registered interactive block on its own line, e.g. `::lab scale`. Source files never supply executable components.
+
+Use a pipe table for real comparisons. Start and end each line with a pipe, put at least three dashes in each separator cell, and keep the same number of cells per row. Within a cell use plain text, simple inline notation or a single-key glossary link. A literal pipe inside a cell is unsupported.
+
+```text
+| Quantity | Unit |
+| --- | --- |
+| Distance | metres |
+| Time | seconds |
+```
+
+Use plain paragraphs for the main argument. Mark a short worked calculation with `> [!example]`, a condition that changes the setup with `> [!caution]`, a specific mistake and correction with `> [!error]`, or a central result with `> [!key]`. Follow the marker with a space and the explanation in the same paragraph. Each has a visible label. Use these selectively. Display equations already receive a distinct background.
 
 Follow the lesson with one or more exercise blocks. The first five lines of this example are the directive and YAML fields.
 

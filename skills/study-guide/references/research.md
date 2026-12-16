@@ -6,7 +6,7 @@ Inventory notes, readings, examples, tutorials, labs, worksheets, assignments, q
 
 Maintain one evidence map. Split questions into the smallest independently assessed operations and preserve dependencies between parts. Include unsupported and explicitly excluded rows with reasons.
 
-| Source + part | Skill, cue, representation, prerequisites and traps | Given vs required work, notation and evidence for marking | Scope, difficulty and priority | Exact teaching + attempt | Review result and repair |
+| Source + part | Skill, cue, representation, prerequisites and traps | Given vs required steps, order, notation and marking evidence | Scope, difficulty and priority | Exact teaching + attempt | Review result and repair |
 |---|---|---|---|---|---|
 | Locator | What must change in the student's work? | Distinguish requirements from advice | Why now? | Stable IDs | What was missing? |
 
