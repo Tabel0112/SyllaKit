@@ -1,0 +1,22 @@
+schema: 1
+id: field-notes
+revision: 2
+title: Reading maps
+subtitle: A field lesson on scale, distance and slope. All material is original.
+examMinutes: 3
+glossary:
+  rise: "Vertical change. Subtract starting elevation from ending elevation."
+  run: "Horizontal distance. Do not measure along the sloping surface."
+  ratio: "A comparison in matching units. In 1:2000, one centimetre represents 2000 centimetres."
+  denominator: "The second number N in 1:N. A larger N means each map centimetre covers more ground."
+sources:
+  field: {parts: [1a, 1b, 2a, 2b], label: "Field notes · original map legend and scale exercises"}
+  trail: {parts: [A, B], label: "Route planning · original timed check, independent solutions"}
+coverage:
+  - {source: field, part: 1a, skill: Convert paper to ground, lesson: scale, practice: outward}
+  - {source: field, part: 1b, skill: Reverse a scale, lesson: scale, practice: return}
+  - {source: trail, part: A, skill: Compare maps, lesson: scale, practice: compare}
+  - {source: trail, part: B, skill: Check a distance, lesson: scale, practice: route}
+  - {source: field, part: 2a, skill: Relate rise to horizontal run, lesson: slope, practice: climb}
+  - {source: field, part: 2b, skill: Compare grades on two routes, lesson: slope, practice: steeper}
+lessons: [scale, slope]

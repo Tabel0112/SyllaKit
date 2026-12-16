@@ -1,0 +1,120 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse } from 'yaml'
+import { z } from 'zod'
+import katex from 'katex'
+import type { Block, Course } from '../src/model'
+import { labs } from '../src/widgets'
+
+const label=z.string().trim().min(1)
+const id=label.regex(/^[a-z][a-z0-9-]*$/).refine(x=>!(x in Object.prototype))
+const count=z.int().positive()
+const link=z.strictObject({label,parts:z.array(label).min(1).optional(),url:z.url({protocol:/^https?$/}).optional()})
+const mapping=z.strictObject({source:id,part:label,skill:label,lesson:id,practice:id})
+const manifest=z.strictObject({
+  schema:z.literal(1),id,revision:count,title:label,subtitle:label,examMinutes:count,
+  glossary:z.record(id,label),sources:z.record(id,link),coverage:z.array(mapping).min(1),
+  lessons:z.array(id).min(1)
+})
+const lesson=z.strictObject({title:label,goal:label,minutes:count,recap:label})
+const item=z.strictObject({
+  id,title:label,kind:z.enum(['guided','independent','exam']),
+  answer:z.number().optional(),options:z.array(label).min(2).optional(),
+  tolerance:z.number().nonnegative().default(0),marks:count.default(1)
+})
+
+export const escapeHTML=(x:string)=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function requireThat(ok:unknown,message:string):asserts ok {
+  if(!ok) throw new Error(message)
+}
+function html(text:string,terms:Record<string,string>) {
+  const math=(str:string,displayMode=false)=>katex.renderToString(str,{displayMode,trust:false,throwOnError:true,maxExpand:500,maxSize:12})
+  function inline(s:string):string {
+    const tokens=/(\[\[[^\]\n]+\]\]|\x60[^\x60\n]+\x60|\$[^$\n]+\$|\*\*[^*\n]+\*\*)/g
+    return s.split(tokens).map((v,i)=>{
+      if(!(i%2)) {
+        requireThat(!v.includes('[[')&&!v.includes(']]'),'Malformed glossary link: '+v)
+        return escapeHTML(v)
+      }
+      if(v.startsWith('$'))return math(v.slice(1,-1))
+      if(v.startsWith('**'))return '<strong>'+inline(v.slice(2,-2))+'</strong>'
+      if(v.startsWith('[[')) {
+        const [key,word]=v.slice(2,-2).split('|')
+        requireThat(Object.hasOwn(terms,key),'Unknown term '+key)
+        return '<button type="button" data-term="'+key+'">'+escapeHTML(word||key)+'</button>'
+      }
+      return '<code>'+escapeHTML(v.slice(1,-1))+'</code>'
+    }).join('')
+  }
+  return text.trim().split(/\n\s*\n/).map(part=>{
+    if(part.startsWith('$$')) {
+      requireThat(part.endsWith('$$')&&part.length>4,'Incomplete display math')
+      return math(part.slice(2,-2),true)
+    }
+    if(part.startsWith('~~~')) {
+      requireThat(part.endsWith('\n~~~'),'Incomplete code fence')
+      return '<pre><code>'+escapeHTML(part.slice(3,-4).trimEnd().replace(/^\n/,''))+'</code></pre>'
+    }
+    if(part.startsWith('### '))return '<h3>'+inline(part.slice(4))+'</h3>'
+    if(part.startsWith('## '))return '<h2>'+inline(part.slice(3))+'</h2>'
+    if(part.startsWith('> '))return '<blockquote>'+inline(part.slice(2))+'</blockquote>'
+    if(part.startsWith('- '))return '<ul>'+part.slice(2).split('\n- ').map(t=>'<li>'+inline(t)+'</li>').join('')+'</ul>'
+    requireThat(!/^::/m.test(part),'Unexpected directive '+part)
+    return '<p>'+inline(part)+'</p>'
+  }).join('\n')
+}
+export function compile(dir:string):Course {
+  const read=(name:string)=>readFileSync(join(dir,name),'utf8').replaceAll('\r\n','\n').trim()
+  const data=manifest.parse(parse(read('course.yml'),{maxAliasCount:0}))
+  const ids=new Set<string>()
+  function claim(key:string){requireThat(!ids.has(key),'Repeated ID '+key);ids.add(key)}
+  const render=(s:string)=>html(s,data.glossary)
+  const lessons=data.lessons.map(key=>{
+    claim(key)
+    const [head,...qs]=read(key+'.md').split(/^::question *$/m)
+    const segments=head.split(/^--- *$/m)
+    requireThat(segments.length===3&&!segments[0].trim(),'Expected lesson front matter in '+key)
+    const meta=lesson.parse(parse(segments[1],{maxAliasCount:0}))
+    const blocks:Block[]=[]
+    for (const part of segments[2].split(/^(::lab .+)$/m)){
+      if(!part.trim())continue
+      if(part.startsWith('::lab ')){
+        const widget=part.slice(6).trim()
+        requireThat(Object.hasOwn(labs,widget),'Missing figure or lab '+widget)
+        blocks.push({widget})
+      }else blocks.push({html:render(part)})
+    }
+    requireThat(blocks.some(b=>'html' in b),'Missing teaching in '+key)
+    const questions=qs.map(chunk=>{
+      const [settings,rest,...other]=chunk.split(/^::prompt *$/m)
+      requireThat(rest&&!other.length,'One ::prompt required in '+key)
+      const q=item.parse(parse(settings,{maxAliasCount:0}))
+      claim(q.id)
+      const parts=rest.split(/^::solution *$/m)
+      const task=parts[0].split(/^::hint *$/m)
+      requireThat(parts.length===2&&parts[1].trim()&&task.length<=2&&task[0].trim()&&(q.kind!=='guided'||task[1]?.trim()),'Incomplete question '+q.id)
+      if(q.options)requireThat(new Set(q.options).size===q.options.length && q.answer!==undefined&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length&&!q.tolerance,'Invalid choices '+q.id)
+      return {...q,prompt:render(task[0]),hint:render(task[1]||''),solution:render(parts[1])}
+    })
+    return {id:key,...meta,blocks,recap:render(meta.recap),questions}
+  })
+  const qs=lessons.flatMap(l=>l.questions)
+  requireThat(qs.some(q=>q.kind==='exam'),'Missing mock')
+  for(const row of data.coverage)
+    requireThat(Object.hasOwn(data.sources,row.source),'Unknown source '+row.source)
+  for (const [source, info] of Object.entries(data.sources)) {
+    const linked=data.coverage.filter(c=>c.source===source)
+    requireThat(linked.length,'Unmapped source '+source)
+    if(info.parts) {
+      for(const part of info.parts) requireThat(linked.some(c=>c.part===part),'Unmapped part '+source+' '+part)
+      for(const row of linked) requireThat(info.parts.includes(row.part),'Unlisted part '+source+' '+row.part)
+    }
+  }
+  for(const row of data.coverage){
+    const l=lessons.find(l=>l.id===row.lesson)
+    requireThat(l?.questions.some(q=>q.id===row.practice),'Broken teaching or practice link '+row.practice)
+  }
+  for(const q of qs) requireThat(data.coverage.some(c=>c.practice===q.id),'Unmapped question '+q.id)
+  for(const l of lessons) requireThat(l.questions.some(q=>q.kind!=='exam'),'Missing practice '+l.id)
+  return {...data,lessons}
+}

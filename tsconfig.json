@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"target":"ES2022","module":"ESNext","moduleResolution":"bundler","esModuleInterop":true,"jsx":"react-jsx","skipLibCheck":true,"types":["node","react","react-dom"],"noEmit":true},"include":["src","scripts","tests"]}
