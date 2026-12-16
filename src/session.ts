@@ -1,6 +1,7 @@
 export interface Attempt { draft?:string; answer?:string; score?:number; retry?:boolean }
 export interface Session {
   lesson:string; top:number; notes:Record<string,string>; done:string[]
+  revisit?:string[]; textSize?:number
   practice:Record<string,Attempt>; redo?:Record<string,Attempt>
   exam:{deadline:number; finished:boolean; answers:Record<string,Attempt>}
 }
@@ -16,6 +17,7 @@ const record=z.strictObject({
   format:z.literal(1),course:z.string(),revision:z.int().positive(),
   data:z.strictObject({
     lesson:z.string(),top:z.number().nonnegative(),notes:z.record(z.string(),z.string()),
+    revisit:z.array(z.string()).optional(),textSize:z.int().min(0).max(2).optional(),
     done:z.array(z.string()),practice:attempts,redo:attempts.optional(),
     exam:z.strictObject({deadline:z.number().nonnegative(),finished:z.boolean(),answers:attempts})
   })
@@ -34,6 +36,11 @@ export function restore(c:Course,s:string):Session{
   const qs=new Map(c.lessons.flatMap(l=>l.questions).map(q=>[q.id,q]))
   if(!ids.has(data.lesson)){data.lesson=c.lessons[0].id;data.top=0}
   data.done=[...new Set(data.done.filter(k=>ids.has(k)))]
+  if(data.revisit){
+    const valid=new Set([...ids].map(id=>'lesson:'+id))
+    for(const q of qs.values()) if(q.kind!=='exam') valid.add('task:'+q.id)
+    data.revisit=[...new Set(data.revisit.filter(k=>valid.has(k)))]
+  }
   data.notes=Object.fromEntries(Object.entries(data.notes).filter(([k])=>ids.has(k)))
   for(const pool of [data.practice,data.exam.answers,data.redo??{}]){
     for(const [k,a] of Object.entries(pool)){

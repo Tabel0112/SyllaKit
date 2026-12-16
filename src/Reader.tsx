@@ -3,7 +3,7 @@ import type {Attempt, Session} from './session'
 import {load, save} from './session'
 import type {Course, Question} from './model'
 import {Widget} from './widgets'
-import {Contents, Panel, type Destination} from './Navigation'
+import {Bookshelf, Contents, Panel, type Destination} from './Navigation'
 
 // Only compiled blocks and question fragments cross this boundary. Memoization
 // keeps an open definition and the learner's text selection intact while typing.
@@ -18,38 +18,63 @@ function useDefinitions(glossary:Course['glossary'], locked:boolean) {
     note.className = 'definition'
     note.id = 'definition'
     note.role = 'note'
+    function position() {
+      if (!trigger) return
+      const rect = trigger.getBoundingClientRect()
+      if (!trigger.isConnected || !rect.height || rect.bottom < 0 || rect.top > innerHeight) return close()
+      const below = innerHeight-rect.bottom-14
+      const above = rect.top-14
+      const up = below<180 && above>below
+      note.style.maxHeight = Math.max(40,up?above:below)+'px'
+      note.style.top = (up ? rect.top-8-note.offsetHeight : rect.bottom+8)+'px'
+      note.style.left = Math.max(10,Math.min(innerWidth-note.offsetWidth-10,rect.left-12))+'px'
+    }
     function close() {
       trigger?.setAttribute('aria-expanded','false')
       trigger?.removeAttribute('aria-controls')
+      trigger?.removeAttribute('aria-describedby')
       note.remove()
       trigger = undefined
     }
     function lookup(event:MouseEvent) {
       if (!(event.target instanceof Element)) return
       const button = event.target.closest<HTMLButtonElement>('.prose button[data-term]')
-      const term = button?.dataset.term
-      if (!button || !term || !Object.hasOwn(glossary,term)) return
+      if (note.contains(event.target) || event.target.closest('[aria-haspopup="dialog"], .back')) return
+      if (!button) {
+        if (event.target.closest('dialog') && !trigger?.closest('dialog')) return
+        return close()
+      }
+      const term = button.dataset.term
+      if (!term || !Object.hasOwn(glossary,term)) return
       const same = button === trigger
       close()
       if (same) return
       trigger = button
       note.textContent = glossary[term]
+      note.tabIndex = 0
+      button.setAttribute('aria-describedby',note.id)
       button.after(note)
+      position()
       button.setAttribute('aria-expanded','true')
       button.setAttribute('aria-controls',note.id)
     }
     function escape(event:KeyboardEvent) {
-      if (event.key === 'Escape' && trigger && !document.querySelector('dialog[open]')) {
+      if (event.key === 'Escape' && trigger && (!document.querySelector('dialog[open]') || trigger.closest('dialog'))) {
+        event.preventDefault()
         trigger.focus({preventScroll:true})
         close()
       }
     }
     if (!locked) {
+      window.addEventListener('scroll',position,true)
+      window.addEventListener('resize',position)
       document.addEventListener('click',lookup)
       document.addEventListener('keydown',escape)
     }
     return () => {
       close()
+      window.removeEventListener('scroll',position,true)
+      window.removeEventListener('resize',position)
       document.removeEventListener('click',lookup)
       document.removeEventListener('keydown',escape)
     }
@@ -66,13 +91,14 @@ function grade(q:Question, answer='') {
 
 type Mode = 'practice'|'timed'|'marked'
 interface TaskProps {
+  flag?:React.ReactNode
   question:Question
   attempt:Attempt
   mode:Mode
   update:(a:Attempt)=>void
 }
 
-function Task({question:q, attempt:a, mode, update}:TaskProps) {
+function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
   const root = useRef<HTMLElement>(null)
   const solution = useRef<HTMLDetailsElement>(null)
   const [error,setError] = useState('')
@@ -100,6 +126,7 @@ function Task({question:q, attempt:a, mode, update}:TaskProps) {
     if (target?.type !== 'radio') target?.select()
   }
   return <article id={'task-'+q.id} data-question={q.id} ref={root}>
+    {flag}
     <div className="eyebrow">{practice ? (q.kind==='guided' ? 'Guided practice' : 'On your own') : 'Timed question'} · {q.marks} {q.marks === 1 ? 'mark' : 'marks'}</div>
     <h3>{q.title}</h3>
     <Prose html={q.prompt}/>
@@ -121,7 +148,10 @@ function Task({question:q, attempt:a, mode, update}:TaskProps) {
       {error && <p className="warning">{error}</p>}
       {scored && <p className="feedback">
         {manual ? 'Self-assessed' : a.score === q.marks ? 'Correct' : 'Check your answer'} · {a.score} / {q.marks}
-        {practice && !manual && (q.options ? ' · Compare the reasoning below.' : ' · Only your number was checked. Compare your steps below.')}
+        {practice && !manual && !q.options && ' · Only your number was checked.'}
+        {practice && !manual && (a.score !== q.marks && q.feedback
+          ? <span className="reason">{q.feedback}</span>
+          : ' Compare your reasoning with the worked solution.')}
       </p>}
     </div>
     {practice && scored && <button className="light" onClick={retry}>Retry</button>}
@@ -155,17 +185,37 @@ function Clock({deadline,finish}:{deadline:number,finish:()=>void}) {
 }
 
 type Bookmark = Destination & {top:number,term:number,open:boolean[]}
+// The one-step return bar goes away after Back or a fresh load. Save a
+// position relative to the lesson so the same line stays under the reader's eye.
+function readingTop(y:number) {
+  const row = document.querySelector<HTMLElement>('nav .return-row')
+  if (!row) return Math.max(0,y)
+  const gap = parseFloat(getComputedStyle(row.parentElement!).rowGap) || 0
+  return Math.max(0,y-row.offsetHeight-gap)
+}
 function remember(lesson:string):Bookmark {
   const terms = Array.from(document.querySelectorAll('main [data-term]'))
   return {
-    lesson, top:Math.max(0,window.scrollY),
+    lesson, top:readingTop(window.scrollY),
     term:terms.findIndex(el=>el.getAttribute('aria-expanded')==='true'),
     open:Array.from(document.querySelectorAll<HTMLDetailsElement>('main details'),el=>el.open)
   }
 }
 
+function linkedLesson(course:Course) {
+  const id = location.hash.match(/^#lesson[=/](.+)$/)?.[1]
+  return course.lessons.find(l=>l.id===id)
+}
+
 export default function Reader({course}:{course:Course}) {
-  const [initial] = useState(()=>load(course))
+  const [initial] = useState(()=>{
+    const saved = load(course)
+    const linked = linkedLesson(course)
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined
+    if (linked && !saved.state.exam.deadline && (nav?.type!=='reload' || linked.id!==saved.state.lesson))
+      saved.state = {...saved.state,lesson:linked.id,top:0}
+    return saved
+  })
   const [state,setState] = useState(initial.state)
   const [persistent,setPersistent] = useState(initial.persistent)
   const exam = state.exam
@@ -184,7 +234,7 @@ export default function Reader({course}:{course:Course}) {
   // Scrolling should never re-render the exercise or reset a widget.
   useEffect(()=>{
     const persist = () => {
-      if (!save(course,{...state,top:top.current})) setPersistent(false)
+      if (initial.persistent && !save(course,{...state,top:readingTop(top.current)})) setPersistent(false)
     }
     persist()
     let timer = 0
@@ -205,11 +255,19 @@ export default function Reader({course}:{course:Course}) {
   useLayoutEffect(()=>{
     history.scrollRestoration = 'manual'
     function follow() {
-      if (!active) setTesting(location.hash==='#exam')
+      if (active) return
+      setTesting(location.hash==='#exam')
+      const linked = linkedLesson(course)
+      if (linked) {
+        setPanel(undefined)
+        setBack(undefined)
+        setState(previous=>({...previous,lesson:linked.id}))
+        setDestination({lesson:linked.id})
+      }
     }
     window.addEventListener('hashchange',follow)
     return ()=>window.removeEventListener('hashchange',follow)
-  },[active])
+  },[active,course])
 
   useLayoutEffect(()=>{
     if (destination && !testing) {
@@ -217,10 +275,10 @@ export default function Reader({course}:{course:Course}) {
       setDestination(undefined)
       if ('top' in place) {
         document.querySelectorAll<HTMLDetailsElement>('main details').forEach((el,i)=>{el.open=!!place.open[i]})
+        window.scrollTo(0,place.top)
         const button = document.querySelectorAll<HTMLButtonElement>('main [data-term]')[place.term]
         if (button && button.getAttribute('aria-expanded')!=='true') button.click()
         ;(button ?? document.querySelector('main'))?.focus({preventScroll:true})
-        window.scrollTo(0,place.top)
       } else {
         const section = document.getElementById(place.id ?? 'lesson')!
         if (section instanceof HTMLDetailsElement) section.open = true
@@ -255,7 +313,7 @@ export default function Reader({course}:{course:Course}) {
   function visit(target:Destination|Bookmark,loaded?:Session) {
     setPanel(undefined)
     setBack('top' in target ? undefined : remember(lesson.id))
-    history.replaceState(null,'',location.href.split('#')[0])
+    history.replaceState(null,'','#lesson/'+target.lesson)
     setState({...(loaded ?? state),lesson:target.lesson})
     setDestination(target)
   }
@@ -287,6 +345,14 @@ export default function Reader({course}:{course:Course}) {
       return {...previous,exam:{deadline:0,finished:true,answers}}
     })
   }
+  const saved = state.revisit ?? []
+  function flag(key:string) {
+    const marked = saved.includes(key)
+    return <button className="flag" aria-pressed={marked} title="Find marked items in Review"
+      onClick={()=>setState({...state,revisit:marked?saved.filter(k=>k!==key):[...saved,key]})}>
+      <span aria-hidden="true">{marked?'★':'☆'}</span> Revisit
+    </button>
+  }
   function task(q:Question) {
     const answers = testing ? exam.answers : state.practice
     const mode = !testing ? 'practice' : exam.finished ? 'marked' : 'timed'
@@ -295,7 +361,7 @@ export default function Reader({course}:{course:Course}) {
       const next = {...answers,[q.id]:attempt}
       setState(testing ? {...state,exam:{...exam,answers:next}} : {...state,practice:next})
     }
-    return <Task key={q.id} mode={mode} question={q} attempt={answers[q.id] ?? {}} update={update}/>
+    return <Task flag={!testing && flag('task:'+q.id)} key={q.id} mode={mode} question={q} attempt={answers[q.id] ?? {}} update={update}/>
   }
   const marks = questions.reduce((n,q)=>n+q.marks,0)
   const score = questions.reduce((n,q)=>n+(exam.answers[q.id]?.score ?? 0),0)
@@ -306,8 +372,22 @@ export default function Reader({course}:{course:Course}) {
     const a = q.kind==='exam' ? exam.answers[q.id] : state.practice[q.id]
     return a && ((a.score!==undefined && a.score<q.marks) || (a.score===undefined && a.retry))
   }).map(q=>({q,chapter:l.id})))
-  return <>
-    <header>
+  const size = state.textSize ?? 1
+  const anchor = useRef<{node:Element,y:number} | null>(null)
+  function resizeText() {
+    const parts = document.querySelectorAll('main .prose > *, main figure, main textarea')
+    const node = Array.from(parts).find(el=>el.getBoundingClientRect().bottom>innerHeight*.35)
+    if (node && window.scrollY>0) anchor.current = {node,y:node.getBoundingClientRect().top}
+    setState({...state,textSize:(size+1)%3})
+  }
+  useLayoutEffect(()=>{
+    const mark = anchor.current
+    if (!mark) return
+    anchor.current = null
+    window.scrollBy(0,mark.node.getBoundingClientRect().top-mark.y)
+  },[size])
+  return <div className={'reader size-'+size}>
+    {testing && <header>
       <div className="masthead">
         <svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true">
           <path d="M2 6 15 12 28 6 28 22 15 28 2 22Z" fill="#b2ddc7"/>
@@ -318,8 +398,8 @@ export default function Reader({course}:{course:Course}) {
         {!active && <span>{course.subtitle}</span>}
         {active && <Clock deadline={exam.deadline} finish={finish}/>}
       </div>
-      {!persistent && <div className="warning" role="status">Storage unavailable. Progress lasts only while this page stays open.</div>}
-    </header>
+    </header>}
+    {!persistent && <div className="warning" role="status">Storage unavailable. Progress lasts only while this page stays open.</div>}
     {testing ? <main id="exam" className={active ? 'locked' : ''}>
       <div className="eyebrow">{course.examMinutes} min · {marks} marks</div>
       <h1>{exam.finished ? 'Mark your work' : 'Timed check'}</h1>
@@ -332,19 +412,32 @@ export default function Reader({course}:{course:Course}) {
       {(active || exam.finished) && questions.map(task)}
       {active && <button id="finish" onClick={finish}>Finish check</button>}
     </main> : <div className="spread">
+      <Bookshelf course={course} state={state} visit={visit}/>
+      <div className="page">
       <nav aria-label="Lesson shortcuts">
-        <div className="eyebrow">{state.done.length} / {course.lessons.length} complete</div>
-        <button className="shortcut" aria-haspopup="dialog" onClick={()=>setPanel('Contents')}>Contents</button>
+        <button aria-haspopup="dialog" onClick={()=>setPanel('Contents')}>Contents</button>
+        <button className="find" aria-label="Find" title="Find in lessons" aria-haspopup="dialog" onClick={()=>setPanel('Contents')}>
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg>
+          <span className="wide">Find</span>
+        </button>
         <a className="wide" href="#lesson">Learn</a>
         {practice.length>0 && <a href="#practice">Practice</a>}
-        <button className="shortcut" aria-haspopup="dialog" onClick={()=>setPanel('Review')}>Review</button>
-        <button className="shortcut wide" onClick={()=>visit({lesson:lesson.id,id:'notes'})}>Notes</button>
-        {questions.length>0 && <button onClick={enter}>Timed check</button>}
-        {back && <button className="back" onClick={()=>visit(back)}>Back to reading</button>}
+        <button aria-haspopup="dialog" onClick={()=>setPanel('Review')}>Review</button>
+        <button className="wide" onClick={()=>visit({lesson:lesson.id,id:'notes'})}>Notes</button>
+        {questions.length>0 && <button className="timed" onClick={enter}>Timed check</button>}
+        <button className="type" aria-label="Text size" title="Change text size" onClick={resizeText}>
+          Aa<span className="sr" role="status">{['Compact','Standard','Large'][size]}</span>
+        </button>
+        {back && <div className="return-row">
+          <span>{lesson.title}</span>
+          <button className="back" onClick={()=>visit(back)}>Back to reading</button>
+        </div>}
       </nav>
       <main key={lesson.id} tabIndex={-1}>
         <section id="lesson">
-          <div className="eyebrow">Lesson {course.lessons.indexOf(lesson)+1} · {lesson.minutes} min</div>
+          <div className="mobile-title">{course.title}</div>
+          {flag('lesson:'+lesson.id)}
+          <div className="eyebrow">Lesson {index+1} of {course.lessons.length} · {lesson.minutes} min</div>
           <h1>{lesson.title}</h1>
           <p className="goal">{lesson.goal}</p>
           {lesson.blocks.map((block,i)=>'html' in block ?
@@ -366,8 +459,16 @@ export default function Reader({course}:{course:Course}) {
           {index<course.lessons.length-1 && <button className="light" onClick={()=>visit({lesson:course.lessons[index+1].id})}>Next lesson →</button>}
         </div>
       </main>
+      </div>
       {panel && <Panel title={panel} close={()=>setPanel(undefined)}>
-        {panel==='Contents' ? <Contents course={course} state={{...state,top:top.current}} visit={visit} replace={replace}/> : <>
+        {panel==='Contents' ? <Contents course={course} state={{...state,top:readingTop(top.current)}} visit={visit} replace={replace}/> : <>
+          <h3>Revisit</h3>
+          {!saved.length && <p>Choose ☆ Revisit on a lesson or practice question to keep it here.</p>}
+          {course.lessons.map(l=><div key={l.id}>
+            {saved.includes('lesson:'+l.id) && <button className="chapter" onClick={()=>visit({lesson:l.id})}>★ {l.title}</button>}
+            {l.questions.filter(q=>saved.includes('task:'+q.id)).map(q=>
+              <button key={q.id} className="chapter" onClick={()=>visit({lesson:l.id,id:'task-'+q.id})}>★ {q.title}<span>{l.title}</span></button>)}
+          </div>)}
           <h3>Missed questions</h3>
           {!missed.length && <p>No missed questions so far. Check your answers in practice or mark your timed check.</p>}
           {missed.map(({q,chapter})=>q.kind==='exam' ?
@@ -385,5 +486,5 @@ export default function Reader({course}:{course:Course}) {
         </>}
       </Panel>}
     </div>}
-  </>
+  </div>
 }

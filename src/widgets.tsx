@@ -1,3 +1,4 @@
+import {Trail} from './Trail'
 import {Grade} from "./Grade"
 import { useState } from 'react'
 function Scale(){
@@ -13,5 +14,5 @@ function Scale(){
     <output>3 × {n} ÷ 100 = <b>{m} metres</b></output>
   </figure>
 }
-export const labs:Record<string,()=>React.JSX.Element>={scale:Scale,grade:Grade}
+export const labs:Record<string,()=>React.JSX.Element>={scale:Scale,grade:Grade,trail:Trail}
 export function Widget({name}:{name:string}){const View=labs[name];return <View/>}

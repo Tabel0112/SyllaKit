@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState} from 'react'
+import {Fragment, useLayoutEffect, useRef, useState} from 'react'
 import type {ReactNode} from 'react'
 import type {Course} from './model'
 import {restore, serialize, type Session} from './session'
@@ -136,15 +136,54 @@ export function Contents({course,state,visit,replace}:Tools) {
         </button>
       })}
     </> : <>
+      <p>{course.subtitle}</p>
       <p className="muted">{state.done.length} of {course.lessons.length} lessons complete</p>
-      {course.lessons.map((l,i)=><button key={l.id} className="chapter" data-lesson={l.id}
+      {course.lessons.map((l,i)=><Fragment key={l.id}>
+        {l.group && l.group!==course.lessons[i-1]?.group && <h3>{l.group}</h3>}
+        <button className="chapter" data-lesson={l.id}
         aria-current={state.lesson===l.id ? 'page' : undefined} onClick={()=>visit({lesson:l.id})}>
         {i+1}. {l.title}
-        <span>{l.minutes} min{state.done.includes(l.id)?' · Complete':''}{state.notes[l.id]?.trim()?' · Notes saved':''}</span>
-      </button>)}
+        <span>{l.minutes} min{state.revisit?.includes('lesson:'+l.id)?' · ★ Revisit':''}{state.done.includes(l.id)?' · Complete':''}{state.notes[l.id]?.trim()?' · Notes saved':''}</span>
+      </button></Fragment>)}
       <button className="text-link" onClick={()=>visit({lesson:state.lesson,id:'notes'})}>Open lesson notes</button>
       <Sources course={course} state={state} visit={visit}/>
       <Transfer course={course} state={state} replace={replace}/>
     </>}
   </>
+}
+
+export function Bookshelf({course,state,visit}:Omit<Tools,'replace'>) {
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const box = list.current!
+    const current = box.querySelector<HTMLElement>('[aria-current]')
+    if (!current) return
+    const offset = current.getBoundingClientRect().top-box.getBoundingClientRect().top
+    if (offset<0 || offset+current.offsetHeight>box.clientHeight)
+      box.scrollTop += offset-box.clientHeight/2
+  },[state.lesson])
+  return <aside aria-label="Course lessons">
+    <svg aria-hidden="true" className="hills" viewBox="0 0 280 88">
+      <circle cx="198" cy="39" r="24" fill="#ffca82"/>
+      <path d="M0 56Q54 18 113 51T280 26V88H0Z" fill="#688e9a"/>
+      <path d="M0 36C90 46 67 94 172 58S237 44 280 44V88H0Z" fill="#36566e"/>
+      <path d="M0 67Q68 39 141 69T280 59V88H0Z" fill="#1b334c"/>
+      <g fill="none" stroke="#ffedcd" strokeLinecap="round" strokeWidth="1.6">
+        <path d="M75 22q6 0 9 5 2-6 11-8M98 32q5 0 7 4 2-4 7-5M50 13q4 0 6 3 1-4 6-4"/>
+      </g>
+    </svg>
+    <strong>{course.title}</strong>
+    <small>{state.done.length} of {course.lessons.length} lessons complete</small>
+    <progress value={state.done.length} max={course.lessons.length} aria-label="Lesson progress"/>
+    <div ref={list} className="shelf">
+      {course.lessons.map((l,i)=><Fragment key={l.id}>
+        {l.group && l.group!==course.lessons[i-1]?.group && <div className="group">{l.group}</div>}
+        <button aria-current={l.id===state.lesson?'page':undefined}
+        onClick={()=>visit({lesson:l.id})}>
+        <span>{state.done.includes(l.id)?'✓':String(i+1).padStart(2,'0')}</span>
+        {l.title}
+        {state.revisit?.includes('lesson:'+l.id) && <b aria-label="Marked for review">★</b>}
+      </button></Fragment>)}
+    </div>
+  </aside>
 }

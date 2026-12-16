@@ -16,10 +16,10 @@ const manifest=z.strictObject({
   glossary:z.record(id,label),sources:z.record(id,link),coverage:z.array(mapping).min(1),
   lessons:z.array(id).min(1)
 })
-const lesson=z.strictObject({title:label,goal:label,minutes:count,recap:label})
+const lesson=z.strictObject({title:label,group:label.optional(),goal:label,minutes:count,recap:label})
 const item=z.strictObject({
   id,title:label,kind:z.enum(['guided','independent','exam']),
-  answer:z.number().optional(),options:z.array(label).min(2).optional(),
+  feedback:label.optional(),answer:z.number().optional(),options:z.array(label).min(2).optional(),
   tolerance:z.number().nonnegative().default(0),marks:count.default(1)
 })
 

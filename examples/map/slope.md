@@ -22,10 +22,17 @@ A grade of 10% means 10 metres up per 100 metres across. It does not mean 10 deg
 
 ## What can the map hide?
 
-A trail rising steadily and a trail ending in a short, steep pitch can have the same endpoints. Their **average** grades agree. To find the steepest stretch you need intermediate measurements.
+A trail rising steadily and a trail ending in a short, steep pitch can have the same endpoints. Their **average** grades agree. To compare stretches you need intermediate measurements.
+
+Halfway across, the solid trail reaches only **95 m**. It starts at 90 m and ends at 110 m. Which half climbs faster? Compare the two halves below.
+
+::lab trail
+
+The first 100 m gain 5 m, the last 100 m gain 15 m. The final stretch has a **15%** grade even though the whole climb averages **10%**.
 
 ::question
 id: climb
+feedback: Use the change in elevation over the horizontal distance. Multiply the ratio by 100 for a percentage.
 kind: guided
 title: Between two huts
 answer: 8

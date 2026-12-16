@@ -34,6 +34,7 @@ The map line is now **1.5 cm**. Dividing 60 by 4000 directly would mix metres wi
 
 ::question
 id: outward
+feedback: One map centimetre covers 25 m. Count all four lengths before entering the distance.
 kind: guided
 title: Along the ridge
 answer: 100
@@ -46,6 +47,7 @@ Each centimetre represents 2,500 cm. Four represent $4\times2500=10000$ cm. Divi
 
 ::question
 id: return
+feedback: Each centimetre covers 30 m. Count how many 30 m stretches fit into 150 m.
 kind: independent
 title: Mark the campsite
 answer: 5
@@ -70,6 +72,7 @@ One point each for matching units, finding 3 cm and explaining 1.5 cm. Using met
 
 ::question
 id: route
+feedback: The scale gives centimetres on the ground. Convert to metres and account for all five lengths.
 kind: exam
 title: Reading the trail
 options: ['20 m', '200 m', '2000 m']

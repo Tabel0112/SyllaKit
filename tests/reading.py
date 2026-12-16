@@ -1,0 +1,89 @@
+"""Offline reader journeys. Run after npm run build with Playwright and Chrome."""
+from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def journey(page, uri, width):
+    page.set_default_timeout(2400)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda r: errors.append(r.url) if r.url.startswith('http') else None)
+    page.goto(uri + '#lesson/slope')
+
+    def button(name):
+        return page.get_by_role('button', name=name, exact=True).first
+
+    def fits():
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+    expect(page.locator('h1')).to_contain_text('steeper')
+    fits()
+    term = page.locator('[data-term=run]').first
+    term.evaluate("e=>e.scrollIntoView({block:'center'})")
+    term.focus()
+    y = page.evaluate('scrollY')
+    anchor = page.locator('figure').first
+    before = anchor.bounding_box()['y']
+    term.press('Enter')
+    note = page.locator('#definition')
+    expect(note).to_be_visible()
+    box = note.bounding_box()
+    assert 0 <= box['x'] and box['x'] + box['width'] <= width
+    assert abs(anchor.bounding_box()['y'] - before) <= 1
+    page.keyboard.press('Escape')
+    expect(term).to_be_focused()
+    assert abs(page.evaluate('scrollY') - y) <= 1
+
+    trail = page.locator('figure').filter(has_text='Where does the trail')
+    for label, value in [('First half', '5%'), ('Last half', '15%'), ('Entire trail', '10%')]:
+        button(label).press('Enter')
+        expect(trail.locator('output b')).to_have_text(value)
+        expect(button(label)).to_have_attribute('aria-pressed', 'true')
+        fits()
+
+    task = page.locator('[data-question=climb]')
+    task.locator('.flag').click()
+    task.locator('textarea').fill('16 m over 200 m')
+    button('Text size').click()
+    fits()
+    task.locator('textarea').evaluate("e=>e.scrollIntoView({block:'center'})")
+    y = page.evaluate('scrollY')
+    page.wait_for_timeout(280)
+    page.reload()
+    expect(task.locator('textarea')).to_have_value('16 m over 200 m')
+    expect(task.locator('.flag')).to_have_attribute('aria-pressed', 'true')
+    page.wait_for_timeout(150)
+    assert abs(page.evaluate('scrollY') - y) <= 2
+    button('Contents').click()
+    page.locator('dialog [data-lesson=scale]').click()
+    button('Review').click()
+    page.locator('dialog button.chapter').filter(has_text='Between two huts').click()
+    expect(task.locator('textarea')).to_have_value('16 m over 200 m')
+    expect(task).to_be_in_viewport()
+    fits()
+    button('Contents').click()
+    page.fill('[type=search]', 'paper length')
+    expect(page.locator('dialog mark').first).to_be_visible()
+    page.keyboard.press('Escape')
+    task.locator('textarea').evaluate("e=>e.scrollIntoView({block:'center'})")
+    before = task.bounding_box()['y']
+    page.wait_for_timeout(280)
+    page.reload()
+    expect(task).to_be_in_viewport()
+    assert abs(task.bounding_box()['y'] - before) <= 2
+    assert not errors, errors
+    print('PASS reading', width)
+
+
+with TemporaryDirectory() as tmp, sync_playwright() as api:
+    file = Path(tmp) / 'renamed copy.html'
+    copyfile('dist/map.html', file)
+    browser = api.chromium.launch(channel='chrome', headless=True)
+    for width in (1320, 390, 320):
+        page = browser.new_page(offline=True, viewport={'width': width, 'height': 810})
+        journey(page, file.as_uri(), width)
+        page.close()
+    browser.close()

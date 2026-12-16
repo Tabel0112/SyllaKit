@@ -5,6 +5,7 @@ export interface Question {
   kind:'guided'|'independent'|'exam'
   title:string
   prompt:string
+  feedback?:string
   hint:string
   solution:string
   marks:number
@@ -14,6 +15,7 @@ export interface Question {
   tolerance:number
 }
 export interface Lesson {
+  group?:string
   id:string
   title:string
   minutes:number

@@ -71,3 +71,13 @@ test('a compatible edit preserves practice, notes and progress, resets stale exa
   assert.throws(()=>restore({...course,revision:1},saved))
   assert.throws(()=>restore(course,'{"x":1}'))
 })
+test('reading preferences survive import without reviving stale or timed bookmarks',()=>{
+  const s=fresh(course)
+  s.revisit=['lesson:slope','task:outward','lesson:slope','task:route','lesson:removed']
+  s.textSize=2
+  const restored=restore(course,serialize(course,s))
+  assert.deepEqual(restored.revisit,['lesson:slope','task:outward'])
+  assert.equal(restored.textSize,2)
+  assert.throws(()=>restore(course,serialize(course,{...s,textSize:3})))
+  assert.equal(restore(course,serialize(course,fresh(course))).textSize,undefined)
+})

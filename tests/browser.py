@@ -33,6 +33,8 @@ def test(tab, url, width, blocked):
     q.locator('[name=answer]').fill('25')
     q.get_by_text('Check answer',exact=True).click()
     expect(q.locator('.feedback')).to_contain_text('0 /')
+    expect(q.locator('.reason')).to_contain_text('four lengths')
+    assert q.locator('details[open]').count()==0
     q.get_by_text('Retry',exact=True).click()
     q.locator('[name=answer]').fill('100')
     q.locator('[name=answer]').press('Enter')

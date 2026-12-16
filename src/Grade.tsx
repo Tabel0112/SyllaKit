@@ -16,7 +16,7 @@ export function Grade(){
       <path d={`M15 90 L${x} ${y}V90Z`} fill="#bdddd2"/>
       <path d={`M15 90 L${x} ${y}`} stroke="#006854" strokeWidth="3"/>
       <path d={`M${x} ${y}V90`} stroke="#9b4b17" strokeWidth="2" strokeDasharray="4 2"/>
-      <text x={x} y={y-7} fontSize="12" fill="currentColor" textAnchor="end">{rise} m up</text>
+      <text x={Math.max(80,x)} y={y-7} fontSize="12" fill="currentColor" textAnchor="end">{rise} m up</text>
     </svg>
     <label>Horizontal run · {run} m<input style={{display:'block',width:'100%'}} type="range" min="50" max="400" step="50" value={run} onChange={e=>across(+e.target.value)}/></label>
     <label>Rise · {rise} m<input style={{display:'block',width:'100%'}} type="range" min="0" max="100" step="5" value={rise} onChange={e=>up(+e.target.value)}/></label>
