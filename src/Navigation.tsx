@@ -102,21 +102,23 @@ function searchIndex(course:Course) {
 }
 
 function Sources({course,state,visit}:Omit<Tools,'replace'>) {
+  const hidden=new Set(state.exam.finished ? [] : course.lessons.flatMap(l=>l.questions.filter(q=>q.kind==='exam').map(q=>q.id)))
   return <details id="sources"><summary>Sources and coverage</summary>
-    {Object.entries(course.sources).map(([id,source])=><div key={id}>
-      <h3>{source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a> : source.label}</h3>
-      {course.coverage.filter(row=>row.source===id).map((row,i)=>{
-        const lesson = course.lessons.find(l=>l.id===row.lesson)!
-        const q = lesson.questions.find(x=>x.id===row.practice)!
-        if (q.kind==='exam' && !state.exam.finished) return <p key={i}>Timed question · details after submission</p>
+    {hidden.size>0 && <p>Timed question details appear after submission.</p>}
+    {Object.entries(course.sources).map(([id,source])=>{
+      const rows=course.coverage.filter(row=>row.source===id && !hidden.has(row.practice))
+      const links=rows.map((row,i)=>{
+        const lesson=course.lessons.find(l=>l.id===row.lesson)!
+        const q=lesson.questions.find(x=>x.id===row.practice)!
         return <div key={i} className="mapping">
           <span>{row.part} · {row.skill}</span>
-          <button className="text-link" onClick={()=>visit({lesson:lesson.id,id:q.kind==='exam'?'lesson':'task-'+q.id})}>
-            {lesson.title} · {q.title}
-          </button>
+          <button className="text-link" onClick={()=>visit({lesson:lesson.id,id:q.kind==='exam'?'lesson':'task-'+q.id})}>{lesson.title} · {q.title}</button>
         </div>
-      })}
-    </div>)}
+      })
+      return <div key={id}>
+      <h3>{source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a> : source.label}</h3>
+      {rows.length>8 ? <details><summary>Show {rows.length} connections to practice</summary>{links}</details> : links}
+    </div>})}
   </details>
 }
 

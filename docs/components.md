@@ -29,3 +29,13 @@ Run `python3 tests/atlas.py` to generate `dist/atlas.html` from original field g
 Before replacing an existing reader, try the delivered file without relying on a screenshot list. Compare learning a concept, recovering a draft after a lookup and locating a weak topic under time pressure. Assess visual hierarchy separately. Verify that a diagram communicates the right relationships as its controls move. A working slider alone proves very little.
 
 Use `useLabNumber('field', initialValue)` for a numeric control or selected step that should survive an in-session detour. Give each field in a component a distinct name. The reader scopes these values to a lesson and block. A reload starts a fresh experiment. Draft answers and notes use the separate progress store.
+
+## Shared reader conventions
+
+Reuse the reader’s typography, layout, navigation, controls, feedback and progress behavior across subjects unless a user asks for a different design. Extend the existing visual language for subject-specific tools. Adapt the explanation, lesson boundaries, examples, exercise mix and route to what the student needs.
+
+Match the space and actions to the work. Try a quick check between paragraphs, long choices on a phone, a calculation and a proof. Compare the interruption to reading, target size, changes in layout after feedback and the return to an unfinished answer. Keep reasoning and useful working space even when compacting the controls.
+
+## Static diagrams
+
+Use a diagram when a student needs to inspect a graph or compare a sketch with an answer. A standalone `::diagram example` block works in lessons, prompts and hidden solutions. The manifest entry under `diagrams` has a 320-unit coordinate width, a positive integer height, a text equivalent in `alt`, `paths` as pairs of SVG path data and palette name, and `labels` as centred x, y, text triples. Use ink, accent, edge, wash, shade, gold, point, open or dash. Supply no markup or scripts. Distinguish regions by labels or geometry too. Review at narrow width with actual answer disclosures open. In a question, keep solution cues out of the diagram and its text equivalent.

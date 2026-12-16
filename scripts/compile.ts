@@ -11,8 +11,14 @@ const id=label.regex(/^[a-z][a-z0-9-]*$/).refine(x=>!(x in Object.prototype))
 const count=z.int().positive()
 const link=z.strictObject({label,parts:z.array(label).min(1).optional(),url:z.url({protocol:/^https?$/}).optional()})
 const mapping=z.strictObject({source:id,part:label,skill:label,lesson:id,practice:id})
+const diagram=z.strictObject({
+  alt:label,height:count,
+  paths:z.array(z.tuple([label.regex(/^[MmLlHhVvCcSsQqTtAaZz0-9., +eE-]+$/),z.enum(['ink','accent','edge','wash','shade','gold','point','open','dash'])])),
+  labels:z.array(z.tuple([z.number(),z.number(),label]))
+})
 const manifest=z.strictObject({
-  schema:z.literal(1),id,revision:count,title:label,code:label.optional(),subtitle:label,examMinutes:count,
+  diagrams:z.record(id,diagram).optional(),
+  schema:z.literal(1),id,revision:count,title:label,code:label.optional(),subtitle:label,examMinutes:count,examReference:label.optional(),
   glossary:z.record(id,label),sources:z.record(id,link),coverage:z.array(mapping).min(1),
   lessons:z.array(id).min(1)
 })
@@ -20,15 +26,39 @@ const lesson=z.strictObject({title:label,group:label.optional(),chapter:label.op
 const item=z.strictObject({
   id,title:label,kind:z.enum(['guided','independent','exam']),
   feedback:label.optional(),answer:z.number().optional(),options:z.array(label).min(2).optional(),
-  tolerance:z.number().nonnegative().default(0),marks:count.default(1)
+  tolerance:z.number().nonnegative().default(0),marks:z.number().positive().multipleOf(0.5).default(1)
 })
 
 export const escapeHTML=(x:string)=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function requireThat(ok:unknown,message:string):asserts ok {
   if(!ok) throw new Error(message)
 }
+// Highlight teaching snippets at build time. Keep plain traces and output literal.
+const keywords = {
+  python: new Set('and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield'.split(' ')),
+  r: new Set('if else repeat while function for in next break TRUE FALSE NULL Inf NaN NA return'.split(' '))
+}
+function codeBlock(part:string) {
+  const firstBreak=part.indexOf('\n')
+  const lang=part.slice(3,firstBreak).trim().toLowerCase()
+  const source=part.slice(firstBreak+1,-4)
+  if(lang!=='python' && lang!=='r') return '<pre><code>'+escapeHTML(part.slice(3,-4).replace(/^\n/,''))+'</code></pre>'
+  const tokens=/#.*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[a-zA-Z_][\w.]*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[+*/=<>!%^&|:-]+|\s+|./gu
+  const content=source.replace(tokens,(word:string,offset:number)=>{
+    const kind=keywords[lang].has(word) ? 'keyword'
+      : word.startsWith('#') ? 'comment'
+      : /^['"]/.test(word) ? 'string'
+      : /^(?:\d|\.\d)/.test(word) ? 'number'
+      : /^[a-zA-Z_]/.test(word) && /^[ \t]*\(/.test(source.slice(offset+word.length)) ? 'call'
+      : /^[+*/=<>!%^&|:-]/.test(word) ? 'operator' : ''
+    const safe=escapeHTML(word)
+    return kind ? '<span class="tok-'+kind+'">'+safe+'</span>' : safe
+  })
+  return '<pre class="syntax"><code>'+content+'</code></pre>'
+}
+
 const cues = {example:'Example', caution:'Watch for', error:'Common mistake', key:'Key idea'}
-function html(text:string,terms:Record<string,string>) {
+function html(text:string,terms:Record<string,string>,targets:string[]=[],diagrams:Record<string,z.infer<typeof diagram>>={}) {
   const math=(str:string,displayMode=false)=>katex.renderToString(str,{displayMode,trust:false,throwOnError:true,maxExpand:500,maxSize:12})
   function inline(s:string):string {
     const tokens=/(\[\[[^\]\n]+\]\]|\x60[^\x60\n]+\x60|\$[^$\n]+\$|\*\*[^*\n]+\*\*)/g
@@ -41,6 +71,11 @@ function html(text:string,terms:Record<string,string>) {
       if(v.startsWith('**'))return '<strong>'+inline(v.slice(2,-2))+'</strong>'
       if(v.startsWith('[[')) {
         const [key,word]=v.slice(2,-2).split('|')
+        if(key.startsWith('lesson:')){
+          const target=key.slice(7)
+          requireThat(targets.includes(target)&&word?.trim(),'Invalid lesson link '+key)
+          return '<a data-lesson="'+target+'" href="#lesson/'+target+'">'+escapeHTML(word)+'</a>'
+        }
         requireThat(Object.hasOwn(terms,key),'Unknown term '+key)
         return '<button type="button" data-term="'+key+'">'+escapeHTML(word||key)+'</button>'
       }
@@ -48,13 +83,21 @@ function html(text:string,terms:Record<string,string>) {
     }).join('')
   }
   return text.trim().split(/\n\s*\n/).map(part=>{
+    if(part.startsWith('::diagram ')){
+      const key=part.slice(10).trim()
+      requireThat(Object.hasOwn(diagrams,key),'Unknown diagram '+key)
+      const fig=diagrams[key]
+      const paths=fig.paths.map(([d,tone])=>'<path class="plot-'+tone+'" d="'+d+'"/>').join('')
+      const labels=fig.labels.map(([x,y,word])=>'<text x="'+x+'" y="'+y+'">'+escapeHTML(word)+'</text>').join('')
+      return '<figure class="diagram"><svg role="img" aria-label="'+escapeHTML(fig.alt)+'" viewBox="0 0 320 '+fig.height+'">'+paths+labels+'</svg></figure>'
+    }
     if(part.startsWith('$$')) {
       requireThat(part.endsWith('$$')&&part.length>4,'Incomplete display math')
       return math(part.slice(2,-2),true)
     }
     if(part.startsWith('~~~')) {
       requireThat(part.endsWith('\n~~~'),'Incomplete code fence')
-      return '<pre><code>'+escapeHTML(part.slice(3,-4).trimEnd().replace(/^\n/,''))+'</code></pre>'
+      return codeBlock(part)
     }
     if(part.startsWith('|')) {
       const rows=part.split('\n').map(line=>{
@@ -88,7 +131,8 @@ export function compile(dir:string):Course {
   const data=manifest.parse(parse(read('course.yml'),{maxAliasCount:0}))
   const ids=new Set<string>()
   function claim(key:string){requireThat(!ids.has(key),'Repeated ID '+key);ids.add(key)}
-  const render=(s:string)=>html(s,data.glossary)
+  const {diagrams,...settings}=data
+  const render=(s:string)=>html(s,data.glossary,[],diagrams)
   const lessons=data.lessons.map(key=>{
     claim(key)
     const [head,...qs]=read(key+'.md').split(/^::question *$/m)
@@ -102,7 +146,7 @@ export function compile(dir:string):Course {
         const widget=part.slice(6).trim()
         requireThat(Object.hasOwn(labs,widget),'Missing figure or lab '+widget)
         blocks.push({widget})
-      }else blocks.push({html:render(part)})
+      }else blocks.push({html:html(part,data.glossary,data.lessons,diagrams)})
     }
     requireThat(blocks.some(b=>'html' in b),'Missing teaching in '+key)
     const questions=qs.map(chunk=>{
@@ -110,6 +154,7 @@ export function compile(dir:string):Course {
       requireThat(rest&&!other.length,'One ::prompt required in '+key)
       const q=item.parse(parse(settings,{maxAliasCount:0}))
       claim(q.id)
+      requireThat(q.answer!==undefined||Number.isInteger(q.marks),'Written marks must be whole numbers')
       const parts=rest.split(/^::solution *$/m)
       const task=parts[0].split(/^::hint *$/m)
       requireThat(parts.length===2&&parts[1].trim()&&task.length<=2&&task[0].trim()&&(q.kind!=='guided'||task[1]?.trim()),'Incomplete question '+q.id)
@@ -136,5 +181,6 @@ export function compile(dir:string):Course {
   }
   for(const q of qs) requireThat(data.coverage.some(c=>c.practice===q.id),'Unmapped question '+q.id)
   for(const l of lessons) requireThat(l.questions.some(q=>q.kind!=='exam'),'Missing practice '+l.id)
-  return {...data,lessons}
+  const examReference=data.examReference ? html(data.examReference,{}) : undefined
+  return {...settings,examReference,lessons}
 }

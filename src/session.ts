@@ -10,7 +10,7 @@ import type { Course } from './model'
 import { z } from 'zod'
 const attempt=z.strictObject({
   draft:z.string().optional(),answer:z.string().optional(),
-  score:z.int().nonnegative().optional(),retry:z.boolean().optional()
+  score:z.number().nonnegative().multipleOf(0.5).optional(),retry:z.boolean().optional()
 })
 const attempts=z.record(z.string(),attempt)
 const record=z.strictObject({
@@ -46,7 +46,7 @@ export function restore(c:Course,s:string):Session{
     for(const [k,a] of Object.entries(pool)){
       const q=qs.get(k)
       if(!q||(q.kind==='exam')!==(pool!==data.practice)){delete pool[k];continue}
-      if(a.score!==undefined&&a.score>q.marks) delete a.score
+      if(a.score!==undefined&&(a.score>q.marks || (q.answer===undefined && !Number.isInteger(a.score)))) delete a.score
     }
   }
   if(c.revision!==revision){data.top=0;data.exam=fresh(c).exam}

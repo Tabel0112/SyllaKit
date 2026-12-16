@@ -113,3 +113,40 @@ test('table headings, inline content and cell boundaries survive compilation',()
   assert.throws(()=>changed('scale.md','## Read the legend',table+'\n| extra |'),/row width/)
   assert.throws(()=>changed('scale.md','## Read the legend',table.slice(0,-1)),/table boundary/)
 })
+
+test('offline highlighting preserves indentation and escapes source',()=>{
+  for (const lang of ['python','r']) {
+    const original='if (x < 1)\n    print("<img> #tag") # return'
+    const updated=changed('scale.md','## Read the legend','~~~'+lang+'\n'+original+'\n~~~')
+    const block=updated.lessons[0].blocks[0]
+    assert.ok('html' in block)
+    const code=block.html.match(/<pre class="syntax"><code>(.*?)<\/code>/s)![1]
+    assert.equal(code.replace(/<[^>]+>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"'),original)
+    assert.ok(code.includes('tok-keyword">if</span>') && code.includes('tok-comment"># return</span>'))
+    assert.ok(!code.includes('<img>'))
+  }
+})
+
+test('auto-graded half marks survive a session, manual marks stay whole',()=>{
+  const c=changed('scale.md','id: outward','id: outward\nmarks: 1.5')
+  const s=fresh(c)
+  s.practice.outward={score:1.5}
+  assert.equal(restore(c,serialize(c,s)).practice.outward.score,1.5)
+  assert.throws(()=>changed('scale.md','marks: 3','marks: 1.5'),/Written marks/)
+})
+test('lesson links resolve inside a course and reject missing targets',()=>{
+  const jump=changed('scale.md','## Read the legend','[[lesson:slope|Trail grades]]')
+  assert.match(JSON.stringify(jump.lessons[0].blocks),/data-lesson/)
+  assert.throws(()=>changed('scale.md','## Read the legend','[[lesson:missing|Click]]'),/Invalid lesson link/)
+})
+test('a course can supply a typeset aid without allowing scripted markup',()=>{
+  const ref=changed('course.yml','examMinutes: 3','examMinutes: 3\nexamReference: "<script> $x$"')
+  assert.match(ref.examReference!,/katex/)
+  assert.doesNotMatch(ref.examReference!,/<script>/)
+})
+test('static diagrams require an existing key, harmless paths and escaped labels',()=>{
+  assert.throws(()=>changed('scale.md','## Read the legend','::diagram missing'),/Unknown diagram/)
+  const config='examMinutes: 3\ndiagrams:\n  fig: {height: 100, alt: graph, paths: [["M0 1L2 3", ink]], labels: [[1, 2, Sample]]}'
+  assert.throws(()=>changed('course.yml','examMinutes: 3',config.replace('M0 1L2 3','<script>')))
+  assert.doesNotThrow(()=>changed('course.yml','examMinutes: 3',config))
+})

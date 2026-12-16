@@ -33,6 +33,7 @@ export interface Course {
   revision:number
   title:string
   subtitle:string
+  examReference?:string
   examMinutes:number
   glossary:Record<string,string>
   sources:Record<string,Link>

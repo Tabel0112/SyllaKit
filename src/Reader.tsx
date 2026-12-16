@@ -106,7 +106,16 @@ function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
   const manual = q.answer === undefined
   const marked = mode === 'marked'
   const practice = mode === 'practice'
+  const instant = practice && !!q.options
   const scored = a.score !== undefined
+  function choose(answer:string) {
+    if (answer===a.answer) {
+      if (solution.current) solution.current.open = false
+      update({retry:scored ? a.score!==q.marks : a.retry})
+    } else {
+      update({answer,score:grade(q,answer)})
+    }
+  }
   const edit = (patch:Attempt) => {
     setError('')
     update({...a,...patch,score:undefined})
@@ -114,7 +123,7 @@ function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
   function check() {
     const score = grade(q,a.answer)
     if (score === undefined) {
-      setError(q.options ? 'Choose an option first.' : 'Enter a number in the requested unit.')
+      setError('Enter a number in the requested unit.')
       return
     }
     update({...a,score})
@@ -126,15 +135,21 @@ function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
     target?.focus()
     if (target?.type !== 'radio') target?.select()
   }
-  return <article id={'task-'+q.id} data-question={q.id} ref={root}>
-    {flag}
-    <div className="eyebrow">{practice ? (q.kind==='guided' ? 'Guided practice' : 'On your own') : 'Timed question'} · {q.marks} {q.marks === 1 ? 'mark' : 'marks'}</div>
-    <h3>{q.title}</h3>
+  return <article className={practice ? 'practice' : undefined} id={'task-'+q.id} data-question={q.id} ref={root}>
+    <div className="task-heading">
+      <h3>{q.title}</h3>
+      <span className="muted">{practice ? (q.kind==='guided' ? 'Guided' : 'Solo') : 'Timed question'} · {q.marks} {q.marks === 1 ? 'mark' : 'marks'}</span>
+      {flag}
+    </div>
     <Prose html={q.prompt}/>
     {!q.options && <label>Your working
       <textarea rows={manual ? 5 : 3} readOnly={marked} value={a.draft ?? ''} onChange={e=>edit({draft:e.target.value})}/>
     </label>}
-    {q.options ? <fieldset disabled={marked}>
+    {instant && q.options ? <div role="group" aria-label={q.title+' · Choose one answer'}
+      className={'choices'+(q.options.some(option=>option.length>24) ? ' long' : '')}>
+      {q.options.map((option,i)=><button key={i} type="button"
+        aria-pressed={a.answer===String(i)} onClick={()=>choose(String(i))}>{option}</button>)}
+    </div> : q.options ? <fieldset disabled={marked}>
       <legend>Choose one answer</legend>
       {q.options.map((option,i)=><label key={i}>
         <input type="radio" name={'answer-'+q.id} value={i} checked={a.answer===String(i)} onChange={()=>edit({answer:String(i)})}/>
@@ -144,18 +159,19 @@ function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
       <input name="answer" type="text" inputMode="decimal" readOnly={marked} value={a.answer ?? ''}
         onChange={e=>edit({answer:e.target.value})} onKeyDown={e=>{if (practice && e.key==='Enter') check()}}/>
     </label>}
-    {practice && !manual && !scored && <button onClick={check}>Check answer</button>}
-    <div role="status">
+    {practice && !manual && !instant && !scored && <button onClick={check}>Check answer</button>}
+    <div role="status" className={instant ? 'choice-status' : undefined}>
+      {instant && !scored && (a.answer===undefined ? 'Select to check · Select again to clear' : 'Saved choice · Select again to clear')}
       {error && <p className="warning">{error}</p>}
-      {scored && <p className="feedback">
-        {manual ? 'Self-assessed' : a.score === q.marks ? 'Correct' : 'Check your answer'} · {a.score} / {q.marks}
+      {scored && <p className={instant && a.score!==q.marks ? 'feedback warning' : 'feedback'}>
+        {manual ? 'Self-assessed' : a.score === q.marks ? 'Correct' : instant ? 'Incorrect' : 'Check your answer'} · {a.score} / {q.marks}
         {practice && !manual && !q.options && ' · Only your number was checked.'}
         {practice && !manual && (a.score !== q.marks && q.feedback
           ? <span className="reason">{q.feedback}</span>
-          : ' Compare your reasoning with the worked solution.')}
+          : instant ? ' · Choose again to clear' : ' Compare your reasoning with the worked solution.')}
       </p>}
     </div>
-    {practice && scored && <button className="light" onClick={retry}>Retry</button>}
+    {practice && scored && !instant && <button className="light" onClick={retry}>Retry</button>}
     {practice && q.hint && <details><summary>Hint</summary><Prose html={q.hint}/></details>}
     {mode !== 'timed' && <details ref={solution}>
       <summary>Worked solution{manual ? ' and self-marking' : ''}</summary>
@@ -213,6 +229,7 @@ export default function Reader({course}:{course:Course}) {
   const [persistent,setPersistent] = useState(initial.persistent)
   const exam = state.exam
   const active = !!exam.deadline && !exam.finished
+  const reference=useRef<HTMLDialogElement>(null)
   const [testing,setTesting] = useState(active || location.hash==='#exam')
   const lesson = course.lessons.find(l=>l.id===state.lesson) ?? course.lessons[0]
   const index = course.lessons.indexOf(lesson)
@@ -438,6 +455,7 @@ export default function Reader({course}:{course:Course}) {
         </svg>
         <strong>{course.title}</strong>
         {!active && <span>{course.subtitle}</span>}
+        {active && course.examReference && <button className="light ref-trigger" onClick={()=>reference.current?.showModal()}>Aid sheet</button>}
         {active && <Clock deadline={exam.deadline} finish={finish}/>}
       </div>
     </header>}
@@ -445,6 +463,11 @@ export default function Reader({course}:{course:Course}) {
     {testing ? <main id="exam" className={active ? 'locked' : ''}>
       <div className="eyebrow">{course.examMinutes} min · {marks} marks</div>
       <h1>{exam.finished ? 'Mark your work' : 'Timed check'}</h1>
+      {course.examReference && <dialog ref={reference} aria-label="Aid sheet" className="aid-sheet">
+        <div className="panel-head"><h2>Aid sheet</h2><button onClick={()=>reference.current?.close()}>Close</button></div>
+        <Prose html={course.examReference}/>
+      </dialog>}
+      {course.examReference && !active && <button className="light" onClick={()=>reference.current?.showModal()}>Aid sheet</button>}
       {!active && !exam.finished && <p>The clock keeps running if you leave. Your answers lock when time runs out or you finish. Solutions appear afterwards.</p>}
       {exam.finished && <p role="status">Score so far · {score} / {marks}{pending>0 && ' · Open each remaining worked solution to award your marks ('+pending+' left).'}</p>}
       {!active && <div className="actions">
@@ -481,7 +504,13 @@ export default function Reader({course}:{course:Course}) {
       <main key={lesson.id} tabIndex={-1} onFocusCapture={e=>{
         editor.current = e.target instanceof HTMLTextAreaElement ? e.target : null
       }}>
-        <section id="lesson">
+        <section id="lesson" onClick={e=>{
+          if(e.target instanceof HTMLAnchorElement && e.target.dataset.lesson &&
+            !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey){
+            e.preventDefault()
+            visit({lesson:e.target.dataset.lesson})
+          }
+        }}>
           <ChapterTabs chapter={chapter} lesson={lesson} visit={visit} open={open}/>
           {flag('lesson:'+lesson.id)}
           <div className="eyebrow">{position} · {lesson.minutes} min</div>
@@ -492,7 +521,7 @@ export default function Reader({course}:{course:Course}) {
               <Widget name={block.widget}/>
             </LabContext.Provider>)}
         </section>
-        {practice.length>0 && <section id="practice"><h2>Practice</h2>{practice.map(task)}</section>}
+        {practice.length>0 && <section id="practice"><h2 className={practice.length===1 ? 'sr' : undefined}>Practice</h2>{practice.map(task)}</section>}
         {lesson.recap && <section id="review"><h2>Quick review</h2><Prose html={lesson.recap}/></section>}
         <details id="notes"><summary>Lesson notes</summary>
           <label>Your notes for {lesson.title}

@@ -1,3 +1,4 @@
+import {Region,Sampling,Scatter,Density} from './Probability'
 import {Trail} from './Trail'
 import {Grade} from "./Grade"
 import {useLabNumber} from './labState'
@@ -29,5 +30,5 @@ function Survey(){
     <figcaption>Looking down from above. The straight path cuts across the two legs of the walk.</figcaption>
   </figure>
 }
-export const labs:Record<string,()=>React.JSX.Element>={survey:Survey,scale:Scale,grade:Grade,trail:Trail}
+export const labs:Record<string,()=>React.JSX.Element>={sampling:Sampling,scatter:Scatter,density:Density,region:Region,survey:Survey,scale:Scale,grade:Grade,trail:Trail}
 export function Widget({name}:{name:string}){const View=labs[name];return <View/>}
