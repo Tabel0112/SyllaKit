@@ -59,6 +59,12 @@ The optional [study-guide skill](skills/study-guide/SKILL.md) guides an assistan
 
 The build runs locally without a model or API key. It expects authored lessons and a course outline. It doesn't read PDFs or sign in to a course platform.
 
+### Independent review
+
+For a full guide or major revision, the skill includes a [multi-agent workflow](skills/study-guide/references/multi-agent.md). A reviewer prepares unseen problems before writing starts. The author gets the course materials and feedback on learning gaps. The reviewer keeps the new problems and answers private.
+
+Your assistant needs permission and tools to delegate. A fresh chat may still share files and logs. If private review is unavailable, the assistant explains which checks it could run. A solo run is labelled self-review. The reader and build work in either case.
+
 ## Sharing and progress
 
 - Share the HTML only after checking its contents. **Answers and source references are embedded**, including anything hidden behind a disclosure. Use the timer for self-study.
