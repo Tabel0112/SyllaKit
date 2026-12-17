@@ -1,0 +1,76 @@
+# SyllaKit
+
+[简体中文](README.zh-CN.md) · [Example course](examples/map) · [Authoring guide](docs/authoring.md) · [AI workflow](skills/study-guide/SKILL.md)
+
+**Turn Markdown lessons and a YAML course outline into one interactive HTML study guide.** Send the file to a student and they can open it offline, look up a term without leaving the page, try a problem, and come back later for a timed check. No account, server, or app install required to read it.
+
+![Reading maps in SyllaKit, with lesson navigation, inline definitions and a worked example](docs/reading.png)
+
+## Try it with a map
+
+If you already have a finished guide, open the HTML file in a browser. To **build** the two-lesson example, use Node.js 22.13+ and npm.
+
+```sh
+git clone https://github.com/Tabel0112/SyllaKit.git
+cd SyllaKit
+npm ci
+npm run build
+```
+
+Open **`dist/map.html`**. Try this in *How far is the walk?*
+
+1. Select **ratio** to see its definition. Press Escape to return to the same sentence.
+2. A 3 cm path represents 60 m at 1∶2000. Predict the distance at 1∶4000, then move the slider to check.
+3. Try **Solo** with the calculation reversed. Open the worked solution when you're ready, or mark the question **Revisit**.
+
+<details>
+<summary>Preview the interactive scale exercise</summary>
+
+![A slider changes the scale while the paper length stays fixed. At 1 to 2000 the bar reads 60 metres.](docs/scale.png)
+
+</details>
+
+## Build your own guide
+
+Copy [examples/map](examples/map) to `.local/my-course/`. Give it a unique course ID in [course.yml](examples/map/course.yml) so its progress stays separate. Edit the [lesson text and questions](examples/map/scale.md), then build from the repository root.
+
+```sh
+npm run build -- .local/my-course outputs/my-guide.html
+```
+
+The outline connects **what was assessed** to **where it's taught and practised**. For example, the map exercise asks the learner to work backwards from a real distance. This row links that skill to a lesson and a specific question.
+
+```yaml
+- {source: field, part: 1b, skill: Reverse a scale, lesson: scale, practice: return}
+```
+
+The build checks the links against the parts you list. It can't spot a missing source or judge whether an explanation teaches the reasoning. Check the guide against your materials and solve the questions independently.
+
+- [Authoring format](docs/authoring.md) covers chapters, math, glossary links, question types, feedback and revisions.
+- [Choosing a component](docs/components.md) explains when a diagram, interactive exercise or simple comparison helps.
+
+### Working with an AI assistant
+
+The optional [study-guide skill](skills/study-guide/SKILL.md) guides an assistant through research, writing and review. Cloning the repo doesn't install the skill. Give a file-capable assistant access to the checkout and the materials you're allowed to share, then try this prompt.
+
+> Read `skills/study-guide/SKILL.md` and `docs/authoring.md`. Use the notes and practice paper I supplied to build a beginner's guide. I have 90 minutes today. Show me where to start, teach one complete lesson first, and check that the worked answers match the paper's requirements. Save the sources in `.local/my-course/` and the offline guide in `outputs/my-guide.html`. Flag anything you couldn't verify.
+
+The build runs locally without a model or API key. It expects authored lessons and a course outline. It doesn't read PDFs or sign in to a course platform.
+
+## Sharing and progress
+
+- Share the HTML only after checking its contents. **Answers and source references are embedded**, including anything hidden behind a disclosure. Use the timer for self-study.
+- Notes and progress stay in the browser when storage is available. Export a private progress backup before moving the file or switching devices.
+- Keep private materials in `.local/` and generated guides in `outputs/`. Both are ignored by Git.
+
+## Development
+
+After `npm ci`, run `npm run check`, `npm test` and `npm run build`. The [compiler](scripts/compile.ts) validates course data. The [build script](scripts/build.ts) bundles the [React reader](src/Reader.tsx), course, styles and math fonts into the HTML.
+
+For offline browser tests, install Google Chrome and the Python `playwright` package, then run these commands after building the example.
+
+```sh
+npm run browser
+python3 tests/navigation.py
+python3 tests/reading.py
+```
