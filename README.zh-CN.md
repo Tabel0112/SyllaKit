@@ -1,5 +1,7 @@
 # SyllaKit
 
+[![许可证 MIT](https://img.shields.io/badge/License-MIT-11685b.svg)](LICENSE)
+
 [English](README.md) · [示例课程](examples/map) · [编写指南](docs/authoring.md) · [AI 辅助流程](skills/study-guide/SKILL.md)
 
 **用 Markdown 写课文，用 YAML 安排课程，最后生成一个能离线使用的 HTML 文件。** 学生双击打开，就能在原文里查定义、做练习、标记难题，最后做一次限时自测。阅读时无需注册账号、安装应用或启动服务器。
@@ -74,3 +76,9 @@ npm run browser
 python3 tests/navigation.py
 python3 tests/reading.py
 ```
+
+## 许可证
+
+框架、study-guide 技能和原创地图示例采用 [MIT 许可证](LICENSE)。你可以使用、修改、分发和商用。分发副本或其中的实质性部分时，请保留版权和许可声明。
+
+构建工具会自动把 SyllaKit 阅读器的 MIT 声明和第三方声明写入 HTML，分享时请保留。你编写的课文仍按自己的授权条款使用。加入他人的课程资料前，请确认你有权分享。

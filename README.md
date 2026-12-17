@@ -1,5 +1,7 @@
 # SyllaKit
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-11685b.svg)](LICENSE)
+
 [简体中文](README.zh-CN.md) · [Example course](examples/map) · [Authoring guide](docs/authoring.md) · [AI workflow](skills/study-guide/SKILL.md)
 
 **Turn Markdown lessons and a YAML course outline into one interactive HTML study guide.** Send the file to a student and they can open it offline, look up a term without leaving the page, try a problem, and come back later for a timed check. No account, server, or app install required to read it.
@@ -74,3 +76,9 @@ npm run browser
 python3 tests/navigation.py
 python3 tests/reading.py
 ```
+
+## License
+
+The framework, study-guide skill and original map example are available under the [MIT License](LICENSE). You can use, modify and distribute them, including commercially. Keep the copyright and license notice with copies or substantial portions.
+
+Each HTML build includes the SyllaKit reader's MIT notice and third-party notices. Leave them in the file when sharing it. Your own lessons keep their own terms. Check that you have permission to share any course materials you include.

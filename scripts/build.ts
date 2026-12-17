@@ -11,6 +11,7 @@ const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')
 const tex='node_modules/katex/dist/'
 const css=readFileSync(tex+'katex.min.css','utf8').replace(/url\((fonts\/[\w-]+\.woff2)\)[^}]+/g,(_,f)=>'url(data:font/woff2;base64,'+readFileSync(tex+f).toString('base64')+') format("woff2")')
 const data=JSON.stringify(course).replaceAll('<','\\u003c')
+const readerLicense=readFileSync('LICENSE','utf8')
 const notices=['react','react-dom','scheduler','katex'].map(name=>
   name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).join('\n')
 const file=`<!doctype html><html lang="en"><meta charset="utf-8">
@@ -18,6 +19,7 @@ const file=`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <title>${escapeHTML(course.title)} · SyllaKit</title>
 <style>${css}\n${readFileSync('src/style.css','utf8')}</style>
+<template id="syllakit-license">${escapeHTML(readerLicense)}</template>
 <template id="third-party-notices">${escapeHTML(notices)}</template>
 <div id="root"></div><script id="course" type="application/json">${data}</script>
 <script>${js}</script></html>`

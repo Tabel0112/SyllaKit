@@ -13,6 +13,11 @@ def test(tab, url, width, blocked):
         tab.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('unavailable')}})")
     tab.goto(url)
     tab.locator('h1').first.wait_for()
+    license_text = tab.locator('#syllakit-license').evaluate('el => el.content.textContent')
+    assert license_text == Path('LICENSE').read_text(encoding='utf-8')
+    notices = tab.locator('#third-party-notices').evaluate('el => el.content.textContent')
+    for package in ('react', 'react-dom', 'scheduler', 'katex'):
+        assert (Path('node_modules') / package / 'LICENSE').read_text(encoding='utf-8') in notices
     tab.evaluate("document.fonts.ready")
     assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
     term=tab.locator('[data-term]').first
