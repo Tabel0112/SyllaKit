@@ -24,11 +24,14 @@ npm run build
 1. 点击 **ratio** 查看定义，按 Escape 回到刚才读的地方。
 2. 比例尺为 1∶2000 时，图上 3 厘米代表实际的 60 米。换成 1∶4000 会怎样？先猜一下，再拖动滑块验证。
 3. 进入 **Solo**，试着从实际距离反推图上长度。做完再展开解答，拿不准就点 **Revisit** 留到之后重做。
+4. 试试 **Timed check**。给错题打分后，返回课文并打开 **Review**。点 **Review the method** 看对应例题，再点 **Back to retry** 回到原题继续写。
 
 <details>
-<summary>查看比例尺互动练习截图</summary>
+<summary>查看练习和比例尺互动示例</summary>
 
 ![图上长度固定为 3 厘米，拖动滑块改变比例尺，距离条和计算结果同步更新](docs/scale.png)
+
+![地图课练习，第一题已核对，第二题仅展开提示](docs/practice.png)
 
 </details>
 
@@ -53,17 +56,19 @@ npm run build -- .local/my-course outputs/my-guide.html
 
 ### 让 AI 助手参与编写
 
-仓库附带可选的 [study-guide 技能](skills/study-guide/SKILL.md)，涵盖资料分析、编写和审核。克隆仓库不会自动安装技能。让能读写文件的助手访问项目和你有权分享的材料，就可以这样问。
+在项目根目录打开支持文件操作的助手，提供你有权使用的材料。[AGENTS.md](AGENTS.md) 让 Codex 找到仓库里的 [study-guide 技能](skills/study-guide/SKILL.md) 和 [编写指南](docs/authoring.md)，[CLAUDE.md](CLAUDE.md) 引用同一个入口。无需全局安装。如果助手没有读取项目说明，请让它先读这两个指南。
 
-> 请先读 `skills/study-guide/SKILL.md` 和 `docs/authoring.md`。用我提供的笔记和练习卷制作一份适合零基础学生的指南。我今天有 90 分钟，请安排起点，先完整做好一节课，再核对解答是否符合试卷要求。课程源文件放在 `.local/my-course/`，离线成品放在 `outputs/my-guide.html`。请标明无法核实的部分。
+> 用 materials 里的笔记和练习卷做一份零基础复习指南。我今天有 90 分钟。告诉我从哪里开始，教我怎么判断题型，给我一道需要换思路的变式。请按原卷的答题要求核对解答，并标明无法核实的部分。课程源文件放在 `.local/my-course/`，离线成品放在 `outputs/my-guide.html`。
 
 构建工具在本地运行，无需模型或 API 密钥。输入是写好的课文与课程大纲。它不会直接解析 PDF 或登录教学平台。
 
 ### 独立审核
 
-制作完整指南或大幅修订时，技能会引导助手使用[多 Agent 工作流](skills/study-guide/references/multi-agent.md)。评审在动笔前准备新题，作者可以使用真实课程资料，也能收到针对教学缺口的反馈。评审单独保管新题和答案。
+[多人审核流程](skills/study-guide/references/multi-agent.md)要求独立评审核对原始资料、逐题求解、检查评分要求。在条件允许时，另一个没有看过题目的助手先阅读关键章节，固定笔记后再做变式。评审会确认关键步骤在课文中有依据。模拟结果无法替代真实学生反馈。
 
-助手需要有分工权限和相应工具。即使新开对话，文件和日志也可能共享。缺少私密通道时，助手应说明实际完成了哪些检查。单人复查会标为自查。无论采用哪种方式，指南都能正常构建和阅读。
+助手能否分工、隔离题目取决于运行环境和权限。新会话仍可能共享文件和日志。请查看交付说明里实际完成的审核、未验证的范围和自查结果。
+
+用[审核命令](docs/authoring.md#verify-review-evidence)为特定版本的 HTML 记录依据、找出尚未解决的问题，并在修改后比较版本。审核记录只留在本地。
 
 ## 分享与学习进度
 
@@ -81,6 +86,8 @@ npm run build -- .local/my-course outputs/my-guide.html
 npm run browser
 python3 tests/navigation.py
 python3 tests/reading.py
+python3 tests/formulas.py
+python3 tests/recovery.py
 ```
 
 ## 许可证

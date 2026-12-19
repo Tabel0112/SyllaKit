@@ -1,0 +1,98 @@
+"""Run after building the map example. Pass an optional HTML path for isolated builds."""
+from pathlib import Path
+import sys
+from playwright.sync_api import sync_playwright, expect
+
+url = Path(sys.argv[1] if len(sys.argv)>1 else 'dist/map.html').resolve().as_uri()
+
+def trial(browser, width):
+    page = browser.new_page(offline=True, viewport={'width':width,'height':780})
+    page.set_default_timeout(3000)
+    failures = []
+    page.on('pageerror', lambda error: failures.append(str(error)))
+    page.goto(url)
+    def button(name):
+        if width <= 900 and name in ('Review','Timed check'):
+            page.get_by_role('button', name='Toggle chapter list').click()
+        page.get_by_role('button', name=name, exact=True).click()
+
+    button('Review')
+    expect(page.locator('dialog article')).to_have_count(0)
+    page.keyboard.press('Escape')
+    button('Next lesson →')
+    button('Timed check')
+    page.click('#start')
+    page.fill('#exam textarea','Original attempt')
+    page.check('#exam input[value="0"]')
+    expect(page.locator('#exam .text-link, #exam details')).to_have_count(0)
+    page.click('#finish')
+    expect(page.locator('#exam .text-link')).to_have_count(0)
+    page.locator('#task-compare summary').click()
+    page.select_option('#task-compare select','1')
+    button('Return to lesson')
+    button('Review')
+
+    written = page.locator('dialog #task-compare')
+    choice = page.locator('dialog #task-route')
+    draft = written.locator('textarea')
+    draft.fill('Try again in cm')
+    expect(written.locator('.text-link').first).to_be_hidden()
+    written.get_by_text('Review the method',exact=True).click()
+    expect(written.locator('details').last).not_to_have_attribute('open', '')
+    written.locator('summary').last.click()
+    expect(written.locator('.text-link')).to_have_count(2)
+    written.locator('.text-link').last.press('Enter')
+    heading = page.get_by_role('heading',name='Reverse the trip')
+    expect(heading).to_be_focused()
+    expect(heading).to_be_in_viewport(ratio=1)
+    assert heading.bounding_box()['y'] >= page.locator('nav').bounding_box()['height']
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    button('Next lesson →')
+    button('Back to reading')
+    button('Back to retry')
+    expect(draft).to_be_focused()
+    expect(draft).to_be_in_viewport(ratio=1)
+    expect(draft).to_have_value('Try again in cm')
+    expect(page.locator('dialog details[open]')).to_have_count(0)
+    assert page.locator('dialog').evaluate('d=>d.scrollWidth<=d.clientWidth+1')
+
+    correct = choice.get_by_role('button',name='200 m',exact=True)
+    expect(choice.get_by_text('Hint',exact=True)).to_have_count(0)
+    wrong = choice.get_by_role('button',name='20 m',exact=True)
+    wrong.press('Space')
+    expect(choice.locator('.reason')).to_contain_text('five lengths')
+    color = wrong.evaluate('button=>getComputedStyle(button).backgroundColor')
+    wrong.hover()
+    expect(wrong).to_have_css('background-color',color)
+    wrong.press('Space')
+    expect(wrong).to_be_focused()
+    expect(wrong).to_have_attribute('aria-pressed','false')
+    expect(choice.locator('.feedback')).to_have_count(0)
+    correct.click()
+    choice.get_by_text('Review the method',exact=True).click()
+    choice.locator('.text-link').press('Enter')
+    expect(page.get_by_role('heading',name='Read the legend')).to_be_focused()
+    page.get_by_role('button',name='Back to retry').press('Enter')
+    expect(correct).to_be_focused()
+    expect(correct).to_be_in_viewport(ratio=1)
+    expect(correct).to_have_attribute('aria-pressed','true')
+    expect(choice.locator('.task-heading')).to_contain_text('Timed check · 0 / 1')
+    expect(choice.locator('.feedback')).to_contain_text('1 / 1')
+    expect(draft).to_have_value('Try again in cm')
+    page.keyboard.press('Escape')
+    expect(page.locator('h1')).to_contain_text('steeper')
+    button('Timed check')
+    expect(page.locator('#exam textarea')).to_have_value('Original attempt')
+    expect(page.locator('#exam')).to_contain_text('1 / 4')
+    expect(page.locator('#task-route .feedback')).to_contain_text('0 / 1')
+    page.click('#start')
+    expect(page.locator('#exam .text-link, #exam details')).to_have_count(0)
+    assert not failures, failures
+    page.close()
+    print('PASS missed exam recovery',width)
+
+with sync_playwright() as api:
+    chrome = api.chromium.launch(channel='chrome',headless=True)
+    for size in (320,1250):
+        trial(chrome,size)
+    chrome.close()

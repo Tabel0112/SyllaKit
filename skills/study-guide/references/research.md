@@ -8,6 +8,6 @@ Maintain one evidence map. Split questions into the smallest independently asses
 
 | Source + part | Skill, cue, representation, prerequisites and traps | Given vs required steps, order, notation and marking evidence | Scope, difficulty and priority | Exact teaching + attempt | Review result and repair |
 |---|---|---|---|---|---|
-| Locator | What must change in the student's work? | Distinguish requirements from advice | Why now? | Stable IDs | What was missing? |
+| Locator | What must change in the student's work? | Distinguish requirements from advice | Why now? | Teaching heading + attempt ID | What was missing? |
 
-Reconcile source parts against rows, then rows against actual teaching and attempts. Trace claims back to sources. Independently check the inventory, including skipped pages, diagrams and secondary topics. Weigh exam relevance for practice time. Choose explanation depth separately by difficulty, prerequisite value, likely misconceptions and easy-to-miss ideas. A frequent simple fact can be short.
+Reconcile source parts against rows, then rows against actual teaching and attempts. Count distinct questions and subparts separately. Distinguish reproduced items, adaptations and skill matches. A question index or mock container alone gives no evidence of instruction. Trace claims back to sources. Independently check the inventory, including skipped pages, diagrams and secondary topics. Weigh exam relevance for practice time. Choose explanation depth separately by difficulty, prerequisite value, likely misconceptions and easy-to-miss ideas. A frequent simple fact can be short.

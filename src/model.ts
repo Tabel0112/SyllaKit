@@ -6,6 +6,8 @@ export interface Question {
   title:string
   prompt:string
   feedback?:string
+  // The compiler resolves teaching headings to the same positions used by Find.
+  review?:{label:string,lesson:string,heading?:string,id?:string,paragraph?:number}[]
   hint:string
   solution:string
   marks:number

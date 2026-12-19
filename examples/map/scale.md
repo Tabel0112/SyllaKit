@@ -64,6 +64,9 @@ A map centimetre covers $3000/100=30$ m. The number of such lengths in 150 m is 
 id: compare
 kind: exam
 title: Two editions
+review:
+  - {label: "Convert to matching units", lesson: scale, heading: Read the legend}
+  - {label: "Keep the trail length fixed", lesson: scale, heading: Reverse the trip}
 marks: 3
 ::prompt
 A straight trail is 90 m long. Find its paper length on a 1:3000 map and on a 1:6000 map. Justify the change.
@@ -77,6 +80,8 @@ id: route
 feedback: The scale gives centimetres on the ground. Convert to metres and account for all five lengths.
 kind: exam
 title: Reading the trail
+review:
+  - {label: "Convert from map to ground", lesson: scale, heading: Read the legend}
 options: ['20 m', '200 m', '2000 m']
 answer: 1
 ::prompt

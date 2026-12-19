@@ -21,6 +21,14 @@ function changed(file:string,from:string,to:string){
     return compile(folder)
   } finally {rmSync(folder,{force:true,recursive:true})}
 }
+test('absent and blank optional hints render no disclosure content',()=>{
+  const prompt='How far does a 5 cm line on a 1:4000 map represent?'
+  for(const guide of [course,changed('scale.md',prompt,prompt+'\n::hint\n   ')]){
+    const items=guide.lessons.flatMap(l=>l.questions)
+    assert.equal(items.find(q=>q.id==='route')?.hint,'')
+    assert.ok(items.find(q=>q.id==='outward')?.hint)
+  }
+})
 test('map answer keys agree with the original measurements',()=>{
   const q=Object.fromEntries(course.lessons.flatMap(l=>l.questions).map(q=>[q.id,q]))
   assert.equal(q.outward.answer,4*25)
@@ -105,19 +113,24 @@ test('teaching cues retain content and forbid unknown markers',()=>{
   assert.throws(()=>changed('scale.md','[!example]','[!other]'),/Invalid teaching cue/)
 })
 
+function inLesson(block:string) {
+  const heading='## Read the legend'
+  return changed('scale.md',heading,heading+'\n\n'+block)
+}
+
 test('table headings, inline content and cell boundaries survive compilation',()=>{
   const table='| Task | Reason |\n| --- | --- |\n| [[ratio]] | <input> |'
-  const block=changed('scale.md','## Read the legend',table).lessons[0].blocks[0]
+  const block=inLesson(table).lessons[0].blocks[0]
   assert.ok('html' in block && block.html.includes('<th scope="col">Task</th>') &&
     block.html.includes('data-term="ratio"') && block.html.includes('&lt;input&gt;'))
-  assert.throws(()=>changed('scale.md','## Read the legend',table+'\n| extra |'),/row width/)
-  assert.throws(()=>changed('scale.md','## Read the legend',table.slice(0,-1)),/table boundary/)
+  assert.throws(()=>inLesson(table+'\n| extra |'),/row width/)
+  assert.throws(()=>inLesson(table.slice(0,-1)),/table boundary/)
 })
 
 test('offline highlighting preserves indentation and escapes source',()=>{
   for (const lang of ['python','r']) {
     const original='if (x < 1)\n    print("<img> #tag") # return'
-    const updated=changed('scale.md','## Read the legend','~~~'+lang+'\n'+original+'\n~~~')
+    const updated=inLesson('~~~'+lang+'\n'+original+'\n~~~')
     const block=updated.lessons[0].blocks[0]
     assert.ok('html' in block)
     const code=block.html.match(/<pre class="syntax"><code>(.*?)<\/code>/s)![1]
@@ -135,9 +148,9 @@ test('auto-graded half marks survive a session, manual marks stay whole',()=>{
   assert.throws(()=>changed('scale.md','marks: 3','marks: 1.5'),/Written marks/)
 })
 test('lesson links resolve inside a course and reject missing targets',()=>{
-  const jump=changed('scale.md','## Read the legend','[[lesson:slope|Trail grades]]')
+  const jump=inLesson('[[lesson:slope|Trail grades]]')
   assert.match(JSON.stringify(jump.lessons[0].blocks),/data-lesson/)
-  assert.throws(()=>changed('scale.md','## Read the legend','[[lesson:missing|Click]]'),/Invalid lesson link/)
+  assert.throws(()=>inLesson('[[lesson:missing|Click]]'),/Invalid lesson link/)
 })
 test('a course can supply a typeset aid without allowing scripted markup',()=>{
   const ref=changed('course.yml','examMinutes: 3','examMinutes: 3\nexamReference: "<script> $x$"')
@@ -145,7 +158,7 @@ test('a course can supply a typeset aid without allowing scripted markup',()=>{
   assert.doesNotMatch(ref.examReference!,/<script>/)
 })
 test('static diagrams require an existing key, harmless paths and escaped labels',()=>{
-  assert.throws(()=>changed('scale.md','## Read the legend','::diagram missing'),/Unknown diagram/)
+  assert.throws(()=>inLesson('::diagram missing'),/Unknown diagram/)
   const config='examMinutes: 3\ndiagrams:\n  fig: {height: 100, alt: graph, paths: [["M0 1L2 3", ink]], labels: [[1, 2, Sample]]}'
   assert.throws(()=>changed('course.yml','examMinutes: 3',config.replace('M0 1L2 3','<script>')))
   assert.doesNotThrow(()=>changed('course.yml','examMinutes: 3',config))

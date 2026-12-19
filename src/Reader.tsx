@@ -93,21 +93,25 @@ function grade(q:Question, answer='') {
 type Mode = 'practice'|'timed'|'marked'
 interface TaskProps {
   flag?:React.ReactNode
+  review?:React.ReactNode
+  originalScore?:number
   question:Question
   attempt:Attempt
   mode:Mode
   update:(a:Attempt)=>void
 }
 
-function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
+function Task({question:q, attempt:a, mode, update, flag, review, originalScore}:TaskProps) {
   const root = useRef<HTMLElement>(null)
   const solution = useRef<HTMLDetailsElement>(null)
   const [error,setError] = useState('')
+  const [scratch,setScratch] = useState(!!a.draft)
   const manual = q.answer === undefined
   const marked = mode === 'marked'
   const practice = mode === 'practice'
   const instant = practice && !!q.options
-  const scored = a.score !== undefined
+  const numeric = practice && !manual && !q.options
+  const scored = mode !== 'timed' && a.score !== undefined
   function choose(answer:string) {
     if (answer===a.answer) {
       if (solution.current) solution.current.open = false
@@ -123,7 +127,8 @@ function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
   function check() {
     const score = grade(q,a.answer)
     if (score === undefined) {
-      setError('Enter a number in the requested unit.')
+      setError('Enter a number only, without units.')
+      root.current?.querySelector<HTMLInputElement>('input[name="answer"]')?.focus()
       return
     }
     update({...a,score})
@@ -131,58 +136,81 @@ function Task({question:q, attempt:a, mode, update, flag}:TaskProps) {
   function retry() {
     edit({retry:true})
     if (solution.current) solution.current.open = false
-    const target = root.current?.querySelector<HTMLInputElement|HTMLTextAreaElement>('input:checked, input[name="answer"], textarea')
+    const target = root.current?.querySelector<HTMLInputElement|HTMLTextAreaElement>(numeric ? 'input[name="answer"]' : 'textarea')
     target?.focus()
-    if (target?.type !== 'radio') target?.select()
+    target?.select()
   }
-  return <article className={practice ? 'practice' : undefined} id={'task-'+q.id} data-question={q.id} ref={root}>
+  const numberField = <input name="answer" id={'number-'+q.id} type="text" inputMode="decimal"
+    aria-label={numeric ? 'Your answer (number)' : undefined} placeholder={numeric ? 'Number' : undefined}
+    readOnly={marked} value={a.answer ?? ''} aria-invalid={!!error} aria-describedby={error ? 'error-'+q.id : undefined}
+    onChange={e=>edit({answer:e.target.value})}
+    onKeyDown={e=>{if (practice && e.key==='Enter' && !e.nativeEvent.isComposing && !e.repeat) check()}}/>
+  const retryButton = <button type="button" className="light" onClick={retry}>Retry</button>
+  const optionsClass = 'choices'+(q.options?.some(option=>option.length>24) ? ' long' : '')
+  return <article className={practice ? 'practice' : undefined} id={'task-'+q.id} data-question={q.id} ref={root}
+    aria-labelledby={'title-'+q.id}>
     <div className="task-heading">
-      <h3>{q.title}</h3>
-      <span className="muted">{practice ? (q.kind==='guided' ? 'Guided' : 'Solo') : 'Timed question'} · {q.marks} {q.marks === 1 ? 'mark' : 'marks'}</span>
+      <h3 id={'title-'+q.id}>{q.title}</h3>
+      <span className="muted">
+        {practice && q.kind!=='exam' && <><b>{q.kind==='guided' ? 'Guided' : 'Solo'}</b> · </>}
+        {originalScore!==undefined ? <>Timed check · {originalScore} / {q.marks}</> :
+          <>{q.marks} {q.marks === 1 ? 'mark' : 'marks'}</>}
+      </span>
       {flag}
     </div>
     <Prose html={q.prompt}/>
-    {!q.options && <label>Your working
+    {!q.options && !numeric && <label>Your working
       <textarea rows={manual ? 5 : 3} readOnly={marked} value={a.draft ?? ''} onChange={e=>edit({draft:e.target.value})}/>
     </label>}
-    {instant && q.options ? <div role="group" aria-label={q.title+' · Choose one answer'}
-      className={'choices'+(q.options.some(option=>option.length>24) ? ' long' : '')}>
+    {instant && q.options ? <div role="group" aria-label={q.title+' · Choose one answer'} className={optionsClass}
+      data-incorrect={scored && a.score!==q.marks}>
       {q.options.map((option,i)=><button key={i} type="button"
         aria-pressed={a.answer===String(i)} onClick={()=>choose(String(i))}>{option}</button>)}
     </div> : q.options ? <fieldset disabled={marked}>
-      <legend>Choose one answer</legend>
-      {q.options.map((option,i)=><label key={i}>
-        <input type="radio" name={'answer-'+q.id} value={i} checked={a.answer===String(i)} onChange={()=>edit({answer:String(i)})}/>
-        {option}
-      </label>)}
-    </fieldset> : !manual && <label>Final answer <span className="muted">(number only)</span>
-      <input name="answer" type="text" inputMode="decimal" readOnly={marked} value={a.answer ?? ''}
-        onChange={e=>edit({answer:e.target.value})} onKeyDown={e=>{if (practice && e.key==='Enter') check()}}/>
+      <legend className="sr">Choose one answer</legend>
+      <div className={optionsClass}>
+        {q.options.map((option,i)=><label key={i}>
+          <input type="radio" name={'answer-'+q.id} value={i} checked={a.answer===String(i)} onChange={()=>edit({answer:String(i)})}/>
+          {option}
+        </label>)}
+      </div>
+    </fieldset> : numeric ? <div className="answer-row">
+      {numberField}
+      {scored ? retryButton : <button type="button" onClick={check}>Check answer</button>}
+    </div> : !manual && <label>Final answer <span className="muted">(number only)</span>
+      {numberField}
     </label>}
-    {practice && !manual && !instant && !scored && <button onClick={check}>Check answer</button>}
-    <div role="status" className={instant ? 'choice-status' : undefined}>
-      {instant && !scored && (a.answer===undefined ? 'Select to check · Select again to clear' : 'Saved choice · Select again to clear')}
-      {error && <p className="warning">{error}</p>}
-      {scored && <p className={instant && a.score!==q.marks ? 'feedback warning' : 'feedback'}>
-        {manual ? 'Self-assessed' : a.score === q.marks ? 'Correct' : instant ? 'Incorrect' : 'Check your answer'} · {a.score} / {q.marks}
-        {practice && !manual && !q.options && ' · Only your number was checked.'}
-        {practice && !manual && (a.score !== q.marks && q.feedback
-          ? <span className="reason">{q.feedback}</span>
-          : instant ? ' · Choose again to clear' : ' Compare your reasoning with the worked solution.')}
+    <div role="status" className="task-status">
+      {instant && !scored && (a.answer===undefined ? 'Select an answer to check it.' : 'Select again to clear.')}
+      {error && <p className="warning" id={'error-'+q.id}>{error}</p>}
+      {scored && <p className={!manual && a.score!==q.marks ? 'feedback warning' : 'feedback'}>
+        {manual ? 'Self-assessed' : a.score === q.marks ? 'Correct' : 'Incorrect'}{numeric && ' number'} · {a.score} / {q.marks}
+        {instant && <span className="muted"> · Reselect to clear</span>}
+        {practice && !manual && a.score !== q.marks && q.feedback && <span className="reason">{q.feedback}</span>}
       </p>}
     </div>
-    {practice && scored && !instant && <button className="light" onClick={retry}>Retry</button>}
-    {practice && q.hint && <details><summary>Hint</summary><Prose html={q.hint}/></details>}
-    {mode !== 'timed' && <details ref={solution}>
-      <summary>Worked solution{manual ? ' and self-marking' : ''}</summary>
-      <Prose html={q.solution}/>
-      {manual && <label>Marks earned
-        <select value={a.score ?? ''} onChange={e=>update({...a,score:e.target.value==='' ? undefined : Number(e.target.value)})}>
-          <option value="">Choose a score</option>
-          {Array.from({length:q.marks+1},(_,i)=><option key={i} value={i}>{i} / {q.marks}</option>)}
-        </select>
-      </label>}
-    </details>}
+    {mode !== 'timed' && <div className="task-tools">
+      {practice && scored && manual && retryButton}
+      {numeric && <>
+        <button type="button" className="scratch-toggle" aria-expanded={scratch} aria-controls={'scratch-'+q.id}
+          onClick={()=>setScratch(!scratch)}>Scratch work</button>
+        <div id={'scratch-'+q.id} hidden={!scratch}>
+          <textarea rows={3} aria-label="Scratch work" value={a.draft ?? ''} onChange={e=>update({...a,draft:e.target.value})}/>
+        </div>
+      </>}
+      {practice && q.hint && <details><summary>Hint</summary><Prose html={q.hint}/></details>}
+      {practice && review && <details className="method"><summary>Review the method</summary>{review}</details>}
+      <details ref={solution}>
+        <summary>{manual ? 'Solution and marks' : 'Solution'}</summary>
+        <Prose html={q.solution}/>
+        {manual && <label>Marks earned
+          <select value={a.score ?? ''} onChange={e=>update({...a,score:e.target.value==='' ? undefined : Number(e.target.value)})}>
+            <option value="">Choose a score</option>
+            {Array.from({length:q.marks+1},(_,i)=><option key={i} value={i}>{i} / {q.marks}</option>)}
+          </select>
+        </label>}
+      </details>
+    </div>}
   </article>
 }
 
@@ -201,7 +229,8 @@ function Clock({deadline,finish}:{deadline:number,finish:()=>void}) {
   return <span id="clock" role="timer">{Math.floor(left/60)}:{String(left%60).padStart(2,'0')} left</span>
 }
 
-type Bookmark = Destination & {top:number,term:number,open:boolean[],editor?:string}
+type Visit = Destination & {fromRetry?:string, restart?:Question}
+type Bookmark = Destination & {top:number,term:number,open:boolean[],editor?:string,retry?:string}
 function remember(lesson:string):Bookmark {
   const terms = Array.from(document.querySelectorAll('main [data-term]'))
   return {
@@ -260,8 +289,7 @@ export default function Reader({course}:{course:Course}) {
     setPanel(panel)
   }
   const [trail,setTrail] = useState<Bookmark[]>([])
-  const back = trail.at(-1)
-  const [destination,setDestination] = useState<Destination|Bookmark>()
+  const [destination,setDestination] = useState<Visit|Bookmark>()
   const questions = course.lessons.flatMap(l=>l.questions.filter(q=>q.kind==='exam'))
   const top = useRef(state.top)
   useDefinitions(course.glossary,active)
@@ -316,7 +344,13 @@ export default function Reader({course}:{course:Course}) {
         if (button && button.getAttribute('aria-expanded')!=='true') button.click()
         const field = place.editor && document.getElementById(place.editor)?.querySelector('textarea')
         const resume = field instanceof HTMLTextAreaElement && field.getClientRects().length ? field : null
-        ;(button ?? resume ?? document.querySelector('main'))?.focus({preventScroll:true})
+        const retry = place.retry && document.getElementById('task-'+place.retry)
+        if (retry) {
+          const field = retry.querySelector<HTMLElement>('input[name="answer"], .choices button[aria-pressed=true]')
+            ?? retry.querySelector<HTMLElement>('textarea, .choices button')
+          field?.focus({preventScroll:true})
+          field?.scrollIntoView({block:'center'})
+        } else (button ?? resume ?? document.querySelector('main'))?.focus({preventScroll:true})
       } else {
         const section = document.getElementById(place.id ?? 'lesson')!
         if (section instanceof HTMLDetailsElement) section.open = true
@@ -324,7 +358,14 @@ export default function Reader({course}:{course:Course}) {
         if (target instanceof HTMLElement) {
           target.tabIndex = -1
           target.focus({preventScroll:true})
-          target.scrollIntoView({block:place.paragraph!==undefined?'center':'start'})
+          if (place.restart) {
+            target.querySelectorAll('details').forEach(el=>{el.open=false})
+            const field = target.querySelector<HTMLElement>('input[name="answer"], textarea, .choices button')
+            field?.focus({preventScroll:true})
+          }
+          const first = target.matches('#practice > article:first-of-type')
+          const anchor = first ? target.parentElement! : target
+          anchor.scrollIntoView({block:place.paragraph!==undefined?'center':'start'})
         }
       }
       top.current = Math.max(0,window.scrollY)
@@ -348,14 +389,15 @@ export default function Reader({course}:{course:Course}) {
     else window.scrollTo(0,restore)
   },[testing,lesson.id,exam.finished,destination])
 
-  function visit(target:Destination|Bookmark,loaded?:Session) {
+  function visit(target:Visit|Bookmark,loaded?:Session) {
     setDrawer(false)
-    setPanel(undefined)
+    setPanel('top' in target && target.retry ? 'Review' : undefined)
     // Two lookups in a row should still lead back to the original draft.
     if (loaded) setTrail([])
     else if ('top' in target) setTrail(trail.slice(0,-1))
     else {
       const mark = remember(lesson.id)
+      mark.retry = target.fromRetry
       const rect = editor.current?.getBoundingClientRect()
       if (rect && rect.bottom>60 && rect.top<innerHeight)
         mark.editor = editor.current?.closest('article,#notes')?.id
@@ -363,7 +405,13 @@ export default function Reader({course}:{course:Course}) {
     }
     editor.current = null
     history.replaceState(null,'','#lesson/'+target.lesson)
-    setState({...(loaded ?? state),lesson:target.lesson})
+    const next = {...(loaded ?? state),lesson:target.lesson}
+    if ('restart' in target && target.restart) {
+      const {id,options} = target.restart
+      const {draft,answer} = next.practice[id]
+      next.practice = {...next.practice,[id]:{draft,answer:options ? undefined : answer,retry:true}}
+    }
+    setState(next)
     setDestination(target)
   }
   function replace(loaded:Session) {
@@ -382,6 +430,7 @@ export default function Reader({course}:{course:Course}) {
     setTesting(false)
   }
   function start() {
+    setTrail(trail.map(mark=>({...mark,retry:undefined})))
     setState({...state,redo:{},exam:{deadline:Date.now()+course.examMinutes*60000,finished:false,answers:{}}})
     window.scrollTo(0,0)
   }
@@ -418,11 +467,16 @@ export default function Reader({course}:{course:Course}) {
   const score = questions.reduce((n,q)=>n+(exam.answers[q.id]?.score ?? 0),0)
   const pending = questions.filter(q=>exam.answers[q.id]?.score===undefined).length
   const practice = lesson.questions.filter(q=>q.kind!=='exam')
+  const checked = practice.filter(q=>state.practice[q.id]?.score!==undefined).length
   const missed = course.lessons.flatMap(l=>l.questions.filter(q=>{
     if (q.kind==='exam' && !exam.finished) return false
     const a = q.kind==='exam' ? exam.answers[q.id] : state.practice[q.id]
     return a && ((a.score!==undefined && a.score<q.marks) || (a.score===undefined && a.retry))
   }).map(q=>({q,chapter:l.id})))
+  const last = trail.at(-1)
+  // A written response may have been re-marked for full credit since the lookup.
+  const back = last?.retry && !missed.some(({q})=>q.id===last.retry) ? {...last,retry:undefined} : last
+  const backLabel = back?.retry ? 'Back to retry' : 'Back to reading'
   const size = state.textSize ?? 1
   const anchor = useRef<{node:Element,y:number} | null>(null)
   function anchorPosition() {
@@ -488,9 +542,9 @@ export default function Reader({course}:{course:Course}) {
             <path d="M2 4h16M2 10h16M2 16h16"/>
           </svg>
         </button>
-        {back && <button className="back" aria-label="Back to reading" title="Back to reading" onClick={()=>visit(back)}>
+        {back && <button className="back" aria-label={backLabel} title={backLabel} onClick={()=>visit(back)}>
           <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true"><path d="M8 4L3 9l5 5M3 9h13"/></svg>
-          <span>Back</span>
+          {back.retry ? 'Back to retry' : <span>Back</span>}
         </button>}
         <span className="crumb" title={lesson.title}>{lesson.title}</span>
         <button className="find" aria-label="Find" title="Find in lessons" aria-haspopup="dialog" onClick={()=>open('Contents')}>
@@ -521,7 +575,14 @@ export default function Reader({course}:{course:Course}) {
               <Widget name={block.widget}/>
             </LabContext.Provider>)}
         </section>
-        {practice.length>0 && <section id="practice"><h2 className={practice.length===1 ? 'sr' : undefined}>Practice</h2>{practice.map(task)}</section>}
+        {practice.length>0 && <section id="practice">
+          <div className={practice.length===1 ? 'sr' : 'practice-heading'}>
+            <h2>Practice</h2>
+            <span>{checked} of {practice.length} checked</span>
+            <progress aria-hidden="true" value={checked} max={practice.length}/>
+          </div>
+          {practice.map(task)}
+        </section>}
         {lesson.recap && <section id="review"><h2>Quick review</h2><Prose html={lesson.recap}/></section>}
         <details id="notes"><summary>Lesson notes</summary>
           <label>Your notes for {lesson.title}
@@ -555,13 +616,15 @@ export default function Reader({course}:{course:Course}) {
         {panel==='Review' && <>
           <h3>Missed questions</h3>
           {!missed.length && <p>No missed questions so far. Check your answers in practice or mark your timed check.</p>}
+          {missed.some(({q})=>q.kind==='exam') && <p>Retrying keeps your original timed score.</p>}
           {missed.map(({q,chapter})=>q.kind==='exam' ?
-            <div key={q.id}>
-              <p>Timed check · {exam.answers[q.id].score} / {q.marks}. Retrying keeps the original score.</p>
-              <Task question={q} mode="practice" attempt={state.redo?.[q.id] ?? {}}
-                update={a=>setState({...state,redo:{...state.redo,[q.id]:a}})}/>
-            </div> :
-            <button key={q.id} className="chapter" onClick={()=>visit({lesson:chapter,id:'task-'+q.id})}>Retry · {q.title}</button>)}
+            <Task key={q.id} question={q} mode="practice" originalScore={exam.answers[q.id].score} attempt={state.redo?.[q.id] ?? {}}
+              review={q.review && <div className="actions" role="group" aria-label={'Review lessons for '+q.title}>
+                {q.review.map((link,i)=><button key={i} className="text-link"
+                  onClick={()=>visit({...link,fromRetry:q.id})}>{link.label}&nbsp;→</button>)}
+              </div>}
+              update={a=>setState({...state,redo:{...state.redo,[q.id]:a}})}/> :
+            <button key={q.id} className="chapter" onClick={()=>visit({lesson:chapter,id:'task-'+q.id,restart:q})}>Retry · {q.title}</button>)}
           <h3>Lesson recaps</h3>
         </>}
         {(panel==='Review' || panel==='Quick review') &&

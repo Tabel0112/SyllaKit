@@ -10,8 +10,10 @@ Use the cheapest representation that makes the learner's decision observable. Bu
 | Observe proportional change | Scale bar, or two fixed computations | Predict first, compare equal paper lengths. Endpoints give 30 and 120 metres. |
 | Distinguish two inputs | Grade triangle, or a ratio table | Axes use the same scale. Fixed rise with twice the run halves grade. Show a flat trail. |
 | Trace a changing interval | Trail profile, or compare endpoint calculations | Switch between the entire route and either half. The labelled endpoints explain 10%, 5% and 15% without relying on colour. |
+| Compare count thresholds | `::lab trials` for independent binomial trials or `::lab arrivals` for a Poisson process at 0.5 per hour. | Predict which bar switches sides as r rises. The last Poisson bar groups all counts from 10 up. |
+| Compare shape and scale | `::lab gammas` for integer shapes 1–5 and scales 2–4. | With shape 3, double scale from 2 to 4. Mean, spread and peak location double. Heights halve at corresponding points. |
 | Try a method | Guided or independent exercise. Open marking when reasoning matters. | Hidden help, retry, units, unambiguous scoring and complete key. |
-| Return to a gap | Search, source mapping, lesson notes and review | Do not disclose timed items in search. Check return and wrong-answer repair. |
+| Return to a gap | Link from a missed retry to a worked example via [review](authoring.md#return-to-the-method-after-a-missed-question). | Keep method and solution hidden separately. Back restores the retry without changing the original score. |
 | Test transfer | Separate timed check. Use untimed exercises while learning. | Elapsed time survives reload, marks remain distinct from redo. |
 
 ## Extension boundary

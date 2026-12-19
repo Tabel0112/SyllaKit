@@ -31,7 +31,8 @@ header:has(#clock) {position:sticky; top:0; z-index:4}
 main {min-width:0; overflow-wrap:anywhere; padding:2.3rem 0 6rem}
 #exam {max-width:44rem; margin:auto; padding-inline:1rem}
 main :where(section,article,details,summary,input,textarea,button,select,[tabindex]) {scroll-margin-top:5rem}
-.prose svg {max-width:100%; height:auto}
+/* KaTeX draws radicals with very wide, cropped SVGs. Only scale lesson diagrams. */
+.diagram > svg {height:auto}
 .prose table {border-collapse:collapse; width:100%}
 .prose :is(th,td) {padding:.45em .25em; border-bottom:1px solid var(--line); text-align:left; vertical-align:top}
 .eyebrow {color:var(--accent); font:650 .74rem/1.5 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.135em}
@@ -60,17 +61,13 @@ main :where(section,article,details,summary,input,textarea,button,select,[tabind
 .prose button[data-term]:hover {background:var(--mint)}
 .locked .prose button[data-term] {border:none; color:inherit; pointer-events:none}
 figure {margin-inline:0}
-figure svg {display:block; width:100%; max-width:100%}
+figure > svg {display:block; width:100%; max-width:100%}
 figure output {display:block; font:1.32rem/1.5 Georgia,serif; margin:.35rem 0; text-wrap:balance}
 figure output b {white-space:nowrap}
 input[type="range"] {cursor:pointer; min-height:2rem; margin:0}
-article {margin:1.4rem 0; background:var(--panel); border:1px solid var(--line); border-radius:1rem; padding:clamp(1rem,3vw,1.75rem)}
-article h3 {margin-top:.45rem}
-article:first-of-type {margin-top:1rem}
-article label,legend {display:block; margin-top:1rem; font-size:.94rem; font-weight:600}
-fieldset {min-width:0;padding:0; border:none; margin:1rem 0}
-fieldset label {display:flex; gap:.8rem; align-items:center; margin:.45rem 0; font-weight:400; cursor:pointer; border:1px solid var(--line); padding:.55rem .75rem; border-radius:.55rem}
-fieldset label:has(input:checked) {color:var(--accent); background:var(--mint); border-color:#659883}
+article {padding:1.4rem 0; border-top:1px solid var(--line)}
+article > label,article details label {display:block; margin-top:.7rem; font-size:.92em; font-weight:600}
+fieldset {min-width:0; padding:0; border:none; margin:0}
 input[type="radio"] {flex-shrink:0;width:1.15rem; height:1.15rem; margin:0}
 textarea,input[type="text"],select {display:block; max-width:100%; padding:.6rem .75rem; font:400 1rem/1.5 system-ui,sans-serif; color:var(--ink); border:1px solid #75847d; border-radius:.45rem; background:#fff; margin:.35rem 0}
 textarea {width:100%; resize:vertical}
@@ -194,27 +191,66 @@ h1 {clear:both; margin:.6rem 0; font-weight:500}
 }
 .flag span {font-size:1.22rem; line-height:1.4}
 .flag:hover,.flag[aria-pressed=true] {background:#ffebc6; color:#754015}
-.task-heading {display:flex; gap:.25rem .8rem; align-items:center; flex-wrap:wrap}
-.task-heading h3 {margin:0}
-.task-heading .muted {font-size:.85rem}
-.task-heading .flag {margin-left:auto}
-article.practice {padding:clamp(.85rem,2vw,1.25rem); margin:1rem 0}
-.practice > .prose > p {margin:.65em 0}
-.practice summary {padding:.4rem 0 0; font-size:.94em}
-.choices {display:flex; gap:.55rem; flex-wrap:wrap}
-.choices button {
-  min-height:2.75rem; min-width:2.75rem; max-width:100%; margin:0; padding:.35em .85em;
-  font:500 1em/1.45 system-ui,sans-serif; overflow-wrap:anywhere; color:var(--ink);
-  background:var(--panel); border-color:#75847d
+/* Practice and timed questions share the reading measure. */
+.practice-heading {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:.65rem;
+  margin-top:2.5rem; color:var(--accent); font-size:.87rem; font-weight:600
 }
-.choices.long button {width:100%; text-align:left; font-weight:400}
-.choices button:hover {background:var(--mint)}
-.choices button[aria-pressed=true] {color:white; background:var(--accent); outline:2px solid var(--accent); outline-offset:-4px}
-.choices button:focus-visible {outline:3px solid #a76219; outline-offset:.2rem}
-.choice-status {margin-top:.5rem; color:var(--muted); font-size:.875rem; line-height:1.5}
-.choice-status .feedback {margin:0; padding:0; font:inherit; font-weight:600; background:none}
-.choice-status .reason {display:inline; font-weight:400; margin-left:.55em}
-article label,legend {font-size:1em}
+.practice-heading h2 {margin:0 auto 0 0; color:var(--ink)}
+.practice-heading progress {
+  width:100%; height:3px; appearance:none; border:0; background:var(--line); accent-color:var(--accent)
+}
+.practice-heading progress::-webkit-progress-bar {background:var(--line)}
+.practice-heading progress::-webkit-progress-value {background:var(--accent)}
+.practice-heading progress::-moz-progress-bar {background:var(--accent)}
+.practice-heading + article {border:0}
+.task-heading {display:flex; gap:.25rem .9rem; align-items:center; flex-wrap:wrap}
+.task-heading h3 {margin:0; font-size:1.4rem}
+.task-heading .muted {font-size:.87rem}
+.task-heading b {color:var(--accent); font-weight:600}
+.task-heading .flag {margin-left:auto}
+article > .prose > p {margin:.55em 0 .8em}
+article textarea {
+  field-sizing:content; min-height:7em; max-height:55vh; font-size:var(--text)
+}
+.task-tools textarea {min-height:4.5em}
+.answer-row {display:flex; align-items:stretch; gap:.6rem; flex-wrap:wrap}
+.answer-row input[type=text] {min-width:0; flex:1 1 6rem; max-width:14rem; margin:0; font-size:var(--text)}
+.answer-row input::placeholder {color:var(--muted); opacity:1}
+.answer-row button {padding:.5rem .75rem; min-width:8rem; margin:0}
+.choices {display:flex; gap:.5rem; flex-wrap:wrap}
+.choices :is(button,label) {
+  display:flex; justify-content:center; align-items:center; gap:.55rem; cursor:pointer;
+  min-height:2.75rem; min-width:2.75rem; max-width:100%; margin:0; padding:.35em .7em;
+  font:500 var(--text)/1.45 system-ui,sans-serif; overflow-wrap:anywhere; color:var(--ink);
+  background:var(--panel); border:1px solid #75847d; border-radius:.5rem
+}
+.choices.long :is(button,label) {width:100%; justify-content:start; text-align:left; font-weight:400}
+.choices button[aria-pressed=false]:hover,.choices label:has(:enabled):hover {background:var(--mint)}
+fieldset:disabled .choices label {cursor:default}
+.choices label:has(:checked) {
+  color:var(--accent); background:var(--mint); border-color:currentColor; box-shadow:inset 0 0 0 1px currentColor
+}
+.choices button[aria-pressed=true] {color:white; background:var(--accent); border-color:var(--accent); box-shadow:inset 0 0 0 2px white}
+.choices[data-incorrect=true] {--accent:#904814}
+.task-status:not(:empty) {margin-top:.55rem; color:var(--muted); font-size:.9em; line-height:1.5}
+.task-status :is(.feedback,.warning) {margin:0; padding:0; font:inherit; font-weight:600; background:none}
+.task-status .reason {display:block; margin-top:.2rem; font-weight:400; color:var(--ink)}
+.task-tools {display:flex; align-items:baseline; flex-wrap:wrap; gap:0 1.25rem; margin-top:.35rem}
+.task-tools > div,.task-tools details[open] {width:100%}
+.task-tools details {border:0; margin:0; min-width:0}
+/* Keep the active summary under the pointer as its contents expand below. */
+@supports selector(details::details-content) {
+  .task-tools details[open] {display:contents}
+  .task-tools details[open]::details-content {width:100%; min-width:0}
+}
+.task-tools button,.task-tools summary {margin:0; padding:.6rem 0; font:600 .94rem/1.45 system-ui,sans-serif}
+.task-tools .light {padding:.45rem .75rem}
+.task-tools .scratch-toggle {background:none; color:var(--accent); border:0}
+.task-tools summary:hover,.scratch-toggle:hover {text-decoration:underline; text-underline-offset:.2em}
+.scratch-toggle::before {content:''; display:inline-block; margin-right:.5em; border:.36em solid transparent; border-left:.55em solid; border-right:0}
+.scratch-toggle[aria-expanded=true]::before {transform:rotate(90deg)}
+.task-tools .prose > :first-child {margin-top:0}
 nav {
   display:flex; align-items:center; gap:.55rem; position:sticky; z-index:3; top:0;
   background:#e8f1eb; border-bottom:1px solid #c8dacf; padding:.55rem 3%; min-height:3.7rem
@@ -235,7 +271,6 @@ nav .back {color:var(--accent)}
 }
 .tabs .quick {margin-left:auto; border-color:#c2d0c6; padding-inline:.65rem; color:var(--accent)}
 .tabs button:hover,.tabs [aria-current] {background:var(--mint); color:var(--accent); border-color:var(--accent)}
-.reason {display:block; margin-top:.45rem}
 .sr {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
 
 @media(max-width:900px) {
@@ -261,6 +296,12 @@ nav .back {color:var(--accent)}
   h1 {font-size:2.1rem}
   .goal {font-size:1.06em}
   .flag {padding-inline:.25rem}
+  .task-heading:has(.flag) h3 {flex-basis:100%}
+  .task-tools {column-gap:.9rem}
+  .task-tools button,.task-tools summary {font-size:.9rem}
+  .choices {gap:.4rem}
+  .choices :is(button,label) {padding-inline:.55em}
+  .choices label {padding-inline:.35em; gap:.3rem}
   .prose blockquote,#review {padding:.9rem}
 }
 @media(max-width:440px) {

@@ -25,6 +25,7 @@ const manifest=z.strictObject({
 const lesson=z.strictObject({title:label,group:label.optional(),chapter:label.optional(),goal:label,minutes:count,recap:label})
 const item=z.strictObject({
   id,title:label,kind:z.enum(['guided','independent','exam']),
+  review:z.array(z.strictObject({label,lesson:id,heading:label.optional()})).min(1).optional(),
   feedback:label.optional(),answer:z.number().optional(),options:z.array(label).min(2).optional(),
   tolerance:z.number().nonnegative().default(0),marks:z.number().positive().multipleOf(0.5).default(1)
 })
@@ -58,7 +59,8 @@ function codeBlock(part:string) {
 }
 
 const cues = {example:'Example', caution:'Watch for', error:'Common mistake', key:'Key idea'}
-function html(text:string,terms:Record<string,string>,targets:string[]=[],diagrams:Record<string,z.infer<typeof diagram>>={}) {
+function html(text:string,terms:Record<string,string>,targets:string[]=[],diagrams:Record<string,z.infer<typeof diagram>>={},
+  onHeading?:(heading:string,paragraph:number)=>void) {
   const math=(str:string,displayMode=false)=>katex.renderToString(str,{displayMode,trust:false,throwOnError:true,maxExpand:500,maxSize:12})
   function inline(s:string):string {
     const tokens=/(\[\[[^\]\n]+\]\]|\x60[^\x60\n]+\x60|\$[^$\n]+\$|\*\*[^*\n]+\*\*)/g
@@ -82,7 +84,7 @@ function html(text:string,terms:Record<string,string>,targets:string[]=[],diagra
       return '<code>'+escapeHTML(v.slice(1,-1))+'</code>'
     }).join('')
   }
-  return text.trim().split(/\n\s*\n/).map(part=>{
+  return text.trim().split(/\n\s*\n/).map((part,paragraph)=>{
     if(part.startsWith('::diagram ')){
       const key=part.slice(10).trim()
       requireThat(Object.hasOwn(diagrams,key),'Unknown diagram '+key)
@@ -112,8 +114,13 @@ function html(text:string,terms:Record<string,string>,targets:string[]=[],diagra
       return '<div class="comparison" tabindex="0"><table><thead>'+cells(head,'th')+
         '</thead><tbody>'+body.map(row=>cells(row,'td')).join('')+'</tbody></table></div>'
     }
-    if(part.startsWith('### '))return '<h3>'+inline(part.slice(4))+'</h3>'
-    if(part.startsWith('## '))return '<h2>'+inline(part.slice(3))+'</h2>'
+    if(part.startsWith('### ') || part.startsWith('## ')) {
+      const tag=part.startsWith('### ') ? 'h3' : 'h2'
+      const title=part.slice(part.indexOf(' ')+1)
+      const content=inline(title)
+      if(!title.includes('\n') && content===escapeHTML(title)) onHeading?.(title.trim(),paragraph)
+      return '<'+tag+'>'+content+'</'+tag+'>'
+    }
     if(part.startsWith('> [!')) {
       const cue = /^> \[!([a-z]+)\]\s+([\s\S]+)$/.exec(part)
       requireThat(cue && Object.hasOwn(cues,cue[1]) && cue[2].trim(),'Invalid teaching cue')
@@ -133,6 +140,7 @@ export function compile(dir:string):Course {
   function claim(key:string){requireThat(!ids.has(key),'Repeated ID '+key);ids.add(key)}
   const {diagrams,...settings}=data
   const render=(s:string)=>html(s,data.glossary,[],diagrams)
+  const headings:{lesson:string,heading:string,id:string,paragraph:number}[]=[]
   const lessons=data.lessons.map(key=>{
     claim(key)
     const [head,...qs]=read(key+'.md').split(/^::question *$/m)
@@ -146,7 +154,11 @@ export function compile(dir:string):Course {
         const widget=part.slice(6).trim()
         requireThat(Object.hasOwn(labs,widget),'Missing figure or lab '+widget)
         blocks.push({widget})
-      }else blocks.push({html:html(part,data.glossary,data.lessons,diagrams)})
+      }else {
+        const id='block-'+blocks.length
+        blocks.push({html:html(part,data.glossary,data.lessons,diagrams,
+          (heading,paragraph)=>headings.push({lesson:key,heading,id,paragraph}))})
+      }
     }
     requireThat(blocks.some(b=>'html' in b),'Missing teaching in '+key)
     const questions=qs.map(chunk=>{
@@ -159,12 +171,23 @@ export function compile(dir:string):Course {
       const task=parts[0].split(/^::hint *$/m)
       requireThat(parts.length===2&&parts[1].trim()&&task.length<=2&&task[0].trim()&&(q.kind!=='guided'||task[1]?.trim()),'Incomplete question '+q.id)
       if(q.options)requireThat(new Set(q.options).size===q.options.length && q.answer!==undefined&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length&&!q.tolerance,'Invalid choices '+q.id)
-      return {...q,prompt:render(task[0]),hint:render(task[1]||''),solution:render(parts[1])}
+      return {...q,prompt:render(task[0]),hint:task[1]?.trim()?render(task[1]):'',solution:render(parts[1])}
     })
     return {id:key,...meta,blocks,recap:render(meta.recap),questions}
   })
   const qs=lessons.flatMap(l=>l.questions)
   requireThat(qs.some(q=>q.kind==='exam'),'Missing mock')
+  // Resolve after all lessons have been compiled so forward links work too.
+  for(const q of qs) if(q.review) {
+    requireThat(q.kind==='exam','Only exam questions can have review links: '+q.id)
+    q.review=q.review.map(target=>{
+      requireThat(data.lessons.includes(target.lesson),'Unknown review lesson '+target.lesson+' in '+q.id)
+      if(!target.heading) return target
+      const matches=headings.filter(h=>h.lesson===target.lesson && h.heading===target.heading)
+      requireThat(matches.length===1,'Expected one plain review heading "'+target.heading+'" in '+target.lesson+' for '+q.id)
+      return {...target,...matches[0]}
+    })
+  }
   for(const row of data.coverage)
     requireThat(Object.hasOwn(data.sources,row.source),'Unknown source '+row.source)
   for (const [source, info] of Object.entries(data.sources)) {
